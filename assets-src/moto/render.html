@@ -67,7 +67,7 @@ bike.traverse((o) => { if (o.isMesh) { o.castShadow = o.material.name !== 'glass
 scene.add(bike);
 const node = (n) => bike.getObjectByName(n);
 const eye = node('eye').getWorldPosition(new THREE.Vector3());
-const long = q.get('model').startsWith('bike');  // the chopper is longer and lower
+const long = q.get('model').match(/^(chopper|bike)/);  // the chopper is longer and lower
 const mid = long ? 0.88 : 0.76;
 const views = {
   side: [[5.6, 0.95, mid], [0, 0.62, mid], 24], right: [[-5.6, 0.95, mid], [0, 0.62, mid], 24],

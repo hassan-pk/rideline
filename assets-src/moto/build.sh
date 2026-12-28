@@ -1,5 +1,5 @@
 #!/bin/sh
-# ./build.sh bike (the chopper) or ./build.sh adventure: builds public/models/<name>.glb and <name>_lod.glb.
+# ./build.sh bike, chopper or adventure: builds public/models/<name>.glb and <name>_lod.glb.
 # Needs python3 (3.13) and `npm ci`. `--fast` leaves out the baked shading.
 set -e
 name=$1
