@@ -139,9 +139,9 @@ def low_mesh(part, D, target, tol, full):
         if not full:
             mat[mat == 2] = 0
     n = D.at(V, normals(V, T))[1]
-    if part == 'visor':
-        g = np.stack([B.shell(V + 2e-3 * u) - B.shell(V - 2e-3 * u) for u in np.eye(3)], 1)
-        g /= np.linalg.norm(g, axis=1, keepdims=True); n = np.where(((n * g).sum(1) > .6)[:, None], g, n)
+    if part == 'visor':  # one even curve, for quiet reflections
+        n = np.stack([V[:, 0] / .0161, (V[:, 1] - 1.660) / .040, (V[:, 2] + .02) / .040], 1)
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
     return dict(part=part, V=V, T=T, q=q, n=n, mat=mat)
 
 
