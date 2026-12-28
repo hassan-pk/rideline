@@ -39,8 +39,8 @@ class Model:
             self.items.append(dict(node=node, mat=mat, part=p, surf=surf, tint=tint, uv=uv))
 
 
-def wheel(m, node, c, R, half, rim_r, rim_half, front, tread_kind='block', spokes=36, rim_look=('gloss', srgb('26282b')), hub_look=('cast', srgb('66686b')), spoke_look=STEEL):
-    drop = 0.047 if front else 0.055
+def wheel(m, node, c, R, half, rim_r, rim_half, front, tread_kind='block', spokes=36, rim_look=('gloss', srgb('26282b')), hub_look=('cast', srgb('66686b')), spoke_look=STEEL, drop=None, alloy=0):
+    drop = drop or (0.047 if front else 0.055)
     phi = math.radians(74)
 
     def tread(s, lift=0.0):
@@ -51,7 +51,7 @@ def wheel(m, node, c, R, half, rim_r, rim_half, front, tread_kind='block', spoke
         return x + n[0] * lift, r + n[1] * lift
     G = 0.0065 if tread_kind == 'block' else 0.0040  # depth of the grooves
     prof = [(-rim_half + 0.004, rim_r + 0.002), (-rim_half - 0.002, rim_r + 0.012), (-half * 0.93, rim_r + (R - drop - rim_r) * 0.40), (-half * 1.0, rim_r + (R - drop - rim_r) * 0.72)]
-    crown = [tread(s, -G) for s in np.linspace(-1, 1, 5 if m.lod else 7)]
+    crown = [tread(s, -G) for s in np.linspace(-1, 1, 5 if m.lod or tread_kind != 'block' else 7)]
     full = prof + crown + [(-x, r) for x, r in reversed(prof)]
     m.add(node, lathe(c, (1, 0, 0), full, m.sg(72, 20), sharp=60), 'rubber', RUBBER)
     # Block tread: real blocks, because the edge of the tyre against the light gives them away.
@@ -94,9 +94,11 @@ def wheel(m, node, c, R, half, rim_r, rim_half, front, tread_kind='block', spoke
         m.add(node, t, 'rubber', srgb('303031'))
     # Rim: a hollow section with a lip on both sides.
     h, r = rim_half, rim_r
-    prof = [(-h, r + 0.008), (-h - 0.003, r + 0.005), (-h - 0.002, r - 0.003), (-h + 0.008, r - 0.007), (-h * 0.45, r - 0.016), (-h * 0.25, r - 0.021),
-            (h * 0.25, r - 0.021), (h * 0.45, r - 0.016), (h - 0.008, r - 0.007), (h + 0.002, r - 0.003), (h + 0.003, r + 0.005), (h, r + 0.008)]
+    prof = [(-h - 0.003, r + 0.006), (-h - 0.002, r - 0.003), (-h + 0.008, r - 0.007), (-h * 0.45, r - 0.016), (-h * 0.25, r - 0.021),
+            (h * 0.25, r - 0.021), (h * 0.45, r - 0.016), (h - 0.008, r - 0.007), (h + 0.002, r - 0.003), (h + 0.003, r + 0.006)]
     m.add(node, lathe(c, (1, 0, 0), prof, m.sg(72, 20), sharp=50), *rim_look)
+    if alloy:
+        return alloy_spokes(m, node, c, r, h, alloy, front)
     # Hub with a flange on each side.
     fl = 0.040 if front else 0.052
     hub = [(-fl - 0.012, 0), (-fl - 0.012, 0.030), (-fl - 0.006, 0.034), (-fl - 0.005, 0.047), (-fl, 0.049), (-fl + 0.005, 0.047), (-fl + 0.012, 0.030), (0, 0.025),
@@ -111,13 +113,48 @@ def wheel(m, node, c, R, half, rim_r, rim_half, front, tread_kind='block', spoke
         a0 = a1 + lean * 0.62
         p0 = c + V(side * fl, 0.043 * math.cos(a0), 0.043 * math.sin(a0))
         p1 = c + V(side * h * 0.22, (r - 0.019) * math.cos(a1), (r - 0.019) * math.sin(a1))
-        sp = tube([p0, p1], 0.0030 if m.lod else 0.0021, 3 if m.lod else 5, caps=False)
+        sp = tube([p0, p1], 0.0030 if m.lod else 0.0021, 3 if m.lod else 4, caps=False)
         m.add(node, sp, 'polish', spoke_look)
         if not m.lod:
             d = unit(p1 - p0)
-            m.add(node, tube([p1 - d * 0.016, p1 + d * 0.002], 0.0034, 5, caps=False), 'brushed', ALU)
+            m.add(node, tube([p1 - d * 0.016, p1 + d * 0.002], 0.0034, 4, caps=False), 'brushed', ALU)
     # Valve
     m.add(node, rod(c + V(0.004, 0, r - 0.019), c + V(0.012, 0, r - 0.055), 0.003, 6), 'coat', BLACK, far=False)
+
+
+def alloy_spokes(m, node, c, r, h, count, front):
+    """Cast wheel: dark forked spokes whose outer faces are machined bright, and a bright line on the rim's lip."""
+    for sx in (1, -1):
+        m.add(node, lathe(c, (sx, 0, 0), [(h + 0.0022, r - 0.0045), (h + 0.0046, r - 0.0035), (h + 0.0046, r + 0.0030), (h + 0.0025, r + 0.0045)], m.sg(72, 20), sharp=60), 'polish', ALU)
+    w = 0.040 if front else 0.062      # half width of the hub
+    hub = [(-w, 0), (-w, 0.036), (-w + 0.006, 0.044), (-w + 0.018, 0.050), (0, 0.054), (w - 0.018, 0.050), (w - 0.006, 0.044), (w, 0.036), (w, 0)]
+    m.add(node, lathe(c, (1, 0, 0), hub, m.sg(28, 9)), 'gloss', srgb('1d1e20'))
+    r0, r1, rf = 0.044, r - 0.012, 0.105
+    dish = h * 0.72                    # the spokes' faces lie this far out at the rim
+
+    def bar(a0, ra, a1, rb, w0, w1, x0, x1):
+        """One arm from (angle, radius) to (angle, radius), both faces machined."""
+        p0, p1 = (np.array([math.cos(a) * q, math.sin(a) * q]) for a, q in ((a0, ra), (a1, rb)))
+        d = unit(p1 - p0)
+        n = np.array([-d[1], d[0]])
+        rings = []
+        for t in (0, 0.5, 1):
+            p, wd, x = p0 + (p1 - p0) * t, w0 + (w1 - w0) * t, x0 + (x1 - x0) * t
+            sec = [(-1, 0.55), (-0.72, 1), (0.72, 1), (1, 0.55), (1, -0.55), (0.72, -1), (-0.72, -1), (-1, -0.55)]
+            rings.append([c + V(b * x, *(p + n * a * wd)) for a, b in sec])
+        m.add(node, loft(rings, False, 30), 'gloss', srgb('1d1e20'))
+        if not m.lod:
+            for s in (1, -1):
+                q = [c + V(s * (x + 0.0008), *(p0 + (p1 - p0) * t + n * a * wd * 0.60)) for t, wd, x in ((0.06, w0, x0 + (x1 - x0) * 0.06), (0.97, w1, x0 + (x1 - x0) * 0.97)) for a in (-1, 1)]
+                f = Part(q, [(0, 1, 3, 2)])
+                if np.cross(q[1] - q[0], q[3] - q[0])[0] * s < 0:
+                    f = f.inside_out()
+                m.add(node, f, 'brushed', ALU)
+    for i in range(count):
+        a = (i + 0.5) * 2 * math.pi / count
+        bar(a, r0, a, rf, 0.017, 0.0135, w * 0.86, (w + dish) / 2)
+        for s in (-1, 1):
+            bar(a + s * 0.045, rf - 0.012, a + s * 0.62 * math.pi / count, r1, 0.0095, 0.0085, (w + dish) / 2, dish)
 
 
 def disc(m, node, c, side, r, x, ring, bobbins):
@@ -128,7 +165,7 @@ def disc(m, node, c, side, r, x, ring, bobbins):
     inner = r - ring
     holes = [ring2d(inner, n)[::-1]]
     if not m.lod:
-        k = 20
+        k = 17
         for i in range(k):
             for q, rr in enumerate((0.30, 0.70)):
                 a = (i + q * 0.5) * 2 * math.pi / k
