@@ -33,3 +33,10 @@ All: made mono, 44.1 kHz, rumble filtered out, brought to one loudness, mp3.
 | `crash_3` | METLImpt_Man falling on car hood; foley | USC / Sunset Editorial | SSE METAL/IMPACT | 7.7 to 8.7 s, slowed to 85 % |
 | `click_1` | Click | michorvath | https://freesound.org/people/michorvath/sounds/414763/ | 0.155 to 0.24 s |
 | `click_2` | Camera Button_Depress_Near_mono.wav | _stubb | https://freesound.org/people/_stubb/sounds/406618/ | 0.183 to 0.26 s |
+# Asset manifest
+
+| File | What | Source | Author | Licence | Changes |
+|---|---|---|---|---|---|
+| `public/models/bike.glb`, `bike_lod.glb` | Chopper with an air-cooled V-twin, the first bike | Built by script: `assets-src/bike/`, `assets-src/moto/` | Rideline | our own | - |
+| `public/models/adventure.glb`, `adventure_lod.glb` | Adventure touring motorcycle, for later | Built by script: `assets-src/adventure/`, `assets-src/moto/` | Rideline | our own | - |
+| textures inside these files | metal, rubber, paint, seat, dash | Painted by script: `assets-src/moto/textures.py`, `pictures.py` of each bike | Rideline | our own | - |

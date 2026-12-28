@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>body{margin:0;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.80;
+document.body.append(renderer.domElement);
+const scene = new THREE.Scene();
+const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(48), THREE.MathUtils.degToRad(50));
+const sky = new Sky();
+sky.scale.setScalar(900);
+sky.material.uniforms.rayleigh.value = 1.2;
+sky.material.uniforms.mieCoefficient.value = 0.004;
+sky.material.uniforms.mieDirectionalG.value = 0.8;
+sky.material.uniforms.sunPosition.value.copy(sunDir);
+// The environment light is the sky plus a plain ground, so that the lower half does not reflect sky.
+const envScene = new THREE.Scene();
+sky.material.uniforms.showSunDisc.value = 0; // its peak overflows the light probe
+envScene.add(sky);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(400, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.16, 0.15, 0.12) }));
+floor.position.y = -1;
+envScene.add(floor);
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(envScene, 0, 0.1, 1000).texture;
+scene.environmentIntensity = 0.34;
+scene.add(sky);
+const sun = new THREE.DirectionalLight(0xfff1dd, 3.2);
+sun.position.copy(sunDir).multiplyScalar(8).add(new THREE.Vector3(0, 0, 0.7));
+sun.target.position.set(0, 0.5, 0.8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 1, far: 16 });
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.004;
+scene.add(sun, sun.target);
+// Ground: asphalt with a little noise
+const cv = document.createElement('canvas');
+cv.width = cv.height = 256;
+const g = cv.getContext('2d');
+let seed = 1;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const id = g.createImageData(256, 256);
+for (let i = 0; i < id.data.length; i += 4) { const k = 92 + rnd() * 46; id.data[i] = k; id.data[i + 1] = k * 0.98; id.data[i + 2] = k * 0.95; id.data[i + 3] = 255; }
+g.putImageData(id, 0, 0);
+const tex = new THREE.CanvasTexture(cv);
+tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+tex.repeat.set(260, 260);
+tex.colorSpace = THREE.SRGBColorSpace;
+tex.anisotropy = 8;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 300).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
+ground.receiveShadow = true;
+scene.add(ground);
+scene.fog = new THREE.Fog(0xb9c8d4, 30, 150);
+
+const q = new URLSearchParams(location.search);
+const gltf = await new GLTFLoader().loadAsync(`/public/models/${q.get('model')}.glb`);
+const bike = gltf.scene;
+bike.traverse((o) => { if (o.isMesh) { o.castShadow = o.material.name !== 'glass'; o.receiveShadow = true; } });
+scene.add(bike);
+const node = (n) => bike.getObjectByName(n);
+const eye = node('eye').getWorldPosition(new THREE.Vector3());
+const long = q.get('model').startsWith('bike');  // the chopper is longer and lower
+const mid = long ? 0.88 : 0.76;
+const views = {
+  side: [[5.6, 0.95, mid], [0, 0.62, mid], 24], right: [[-5.6, 0.95, mid], [0, 0.62, mid], 24],
+  front: [[2.5, 1.15, 4.0], [0, 0.6, mid], 28], front_r: [[-2.5, 1.15, 4.0], [0, 0.6, mid], 28],
+  rear: [[2.4, 1.3, -2.6], [0, 0.6, mid - 0.06], 30], rear_r: [[-2.4, 1.3, -2.6], [0, 0.6, mid - 0.06], 30],
+  top: [[0.01, 6, 0.75], [0, 0.5, 0.75], 24], head: [[0, 1.0, 5], [0, 0.75, 1], 20], back: [[0, 1.0, -3.6], [0, 0.72, 0.5], 24],
+  eye: [eye.toArray(), [0, 0.95, 1.65], 68], eye_road: [eye.toArray(), [0, 1.32, 3], 68], eye_turn: [eye.toArray(), [0, 1.0, 1.65], 68],
+  turn: [[2.5, 1.35, 4.0], [0, 0.6, mid], 28],
+  engine_r: [[-1.7, 0.75, 1.3], [0, 0.52, 0.75], 30], engine_l: [[1.7, 0.75, 1.5], [0, 0.52, 0.75], 30],
+  cockpit: [[0.5, 1.75, 0.55], [0, 1.12, 1.15], 40], face: [[0.9, 1.25, 2.8], [0, 1.02, 1.4], 26],
+  wheel_f: [[1.1, 0.5, 2.3], [0, 0.4, 1.5], 34], wheel_r: [[1.2, 0.5, -0.9], [0, 0.38, 0.1], 34], tail: [[0.9, 1.2, -1.4], [0, 0.8, 0], 34],
+};
+const cam = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.05, 2000);
+window.shot = (name) => {
+  const [p, t, f] = views[name];
+  const steer = node('steer');
+  steer.userData.q ??= steer.quaternion.clone();
+  steer.quaternion.copy(steer.userData.q);
+  if (name.endsWith('turn')) steer.rotateY(0.45);
+  cam.position.fromArray(p);
+  cam.up.set(0, name === 'top' ? 0 : 1, name === 'top' ? 1 : 0);
+  if (name === 'top') cam.up.set(1, 0, 0);
+  cam.fov = f;
+  cam.lookAt(...t);
+  cam.updateProjectionMatrix();
+  renderer.render(scene, cam);
+};
+window.ready = true;
+</script>
