@@ -24,7 +24,7 @@ export class BikeView {
     this.root.position.set(x - sin * b, y - Math.sin(m.pitch) * b + TYRE * (1 - Math.cos(roll)), z - cos * b); this.root.rotation.set(-m.pitch, h, 0, 'YXZ'); this.body.position.x = -Math.sin(roll) * TYRE * 0.4; this.body.rotation.z = -roll;
     const sagF = s.mass * 9.81 * b / s.wheelbase / s.springF, sagR = s.mass * 9.81 * (1 - b / s.wheelbase) / s.springR, front = Math.max(-0.12, Math.min(0.15, m.pressF - sagF)), rear = Math.max(-0.12, Math.min(0.15, m.pressR - sagR));
     this.part('fork_lower').position.copy(this.rest.get('fork_lower')!); this.part('fork_lower').position.y += front / Math.cos(this.rake); this.part('swingarm').rotation.x = this.armRest + Math.asin(rear / this.armLength);
-    this.part('steer').rotation.order = 'XYZ'; this.turnBar(m.steer); this.part('wheel_front').rotation.x = m.turnF; this.part('wheel_rear').rotation.x = m.turnR; this.part('lever_brake').rotation.y = m.frontBrake * 0.22;
+    this.part('steer').rotation.order = 'XYZ'; this.turnBar(m.steer); this.part('wheel_front').rotation.x = m.turnF; this.part('wheel_rear').rotation.x = m.turnR; this.part('lever_brake').rotation.y = -m.frontBrake * 0.22;
     if (this.tail) this.tail.emissiveIntensity = m.frontBrake + m.rearBrake > 0.05 ? 3.5 : 0.5; this.lamp.intensity = dark * 220; this.lamp.visible = dark > 0.02;
     if (this.dash && now - this.dashAt > 60) { this.dashAt = now; this.drawDash(m); }
   }
