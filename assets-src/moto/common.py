@@ -51,7 +51,8 @@ def wheel(m, node, c, R, half, rim_r, rim_half, front, tread_kind='block', spoke
         return x + n[0] * lift, r + n[1] * lift
     G = 0.0065 if tread_kind == 'block' else 0.0040  # depth of the grooves
     prof = [(-rim_half + 0.004, rim_r + 0.002), (-rim_half - 0.002, rim_r + 0.012), (-half * 0.93, rim_r + (R - drop - rim_r) * 0.40), (-half * 1.0, rim_r + (R - drop - rim_r) * 0.72)]
-    crown = [tread(s, -G) for s in np.linspace(-1, 1, 5 if m.lod or tread_kind != 'block' else 7)]
+    # The carcass is drawn with few points: a little lower, so that its flats stay under the blocks.
+    crown = [tread(s, -G if m.lod else -G - 0.0028) for s in np.linspace(-1, 1, 5 if m.lod else 7)]
     full = prof + crown + [(-x, r) for x, r in reversed(prof)]
     m.add(node, lathe(c, (1, 0, 0), full, m.sg(72, 20), sharp=60), 'rubber', RUBBER)
     # Block tread: real blocks, because the edge of the tyre against the light gives them away.
@@ -65,7 +66,7 @@ def wheel(m, node, c, R, half, rim_r, rim_half, front, tread_kind='block', spoke
             grow, side = 0.055, 0.12
         else:
             # Road tyre: long smooth blocks between slanted grooves and two running lines
-            n, along = 16 if front else 14, 2
+            n, along = 16 if front else 15, 2
             rows = [(0.015, 0.40, 0.0, 0.90, 0.42), (-0.40, -0.015, 0.5, 0.90, 0.42), (0.45, 1.02, 0.42, 0.86, 0.50), (-1.02, -0.45, 0.92, 0.86, 0.50)]
             grow, side = 0.012, 0.35
         vs, fs = [], []
@@ -96,7 +97,8 @@ def wheel(m, node, c, R, half, rim_r, rim_half, front, tread_kind='block', spoke
     h, r = rim_half, rim_r
     prof = [(-h - 0.003, r + 0.006), (-h - 0.002, r - 0.003), (-h + 0.008, r - 0.007), (-h * 0.45, r - 0.016), (-h * 0.25, r - 0.021),
             (h * 0.25, r - 0.021), (h * 0.45, r - 0.016), (h - 0.008, r - 0.007), (h + 0.002, r - 0.003), (h + 0.003, r + 0.006)]
-    m.add(node, lathe(c, (1, 0, 0), prof, m.sg(72, 20), sharp=50), *rim_look)
+    # Seen from the hub's side; its outer side is hidden by the tyre.
+    m.add(node, lathe(c, (1, 0, 0), prof, m.sg(72, 20), sharp=50).inside_out(), *rim_look)
     if alloy:
         return alloy_spokes(m, node, c, r, h, alloy, front)
     # Hub with a flange on each side.
@@ -130,7 +132,7 @@ def alloy_spokes(m, node, c, r, h, count, front):
     hub = [(-w, 0), (-w, 0.036), (-w + 0.006, 0.044), (-w + 0.018, 0.050), (0, 0.054), (w - 0.018, 0.050), (w - 0.006, 0.044), (w, 0.036), (w, 0)]
     m.add(node, lathe(c, (1, 0, 0), hub, m.sg(28, 9)), 'gloss', srgb('1d1e20'))
     r0, r1, rf = 0.044, r - 0.012, 0.105
-    dish = h * 0.72                    # the spokes' faces lie this far out at the rim
+    dish = 0.024 if front else 0.030   # half the depth of a spoke at the rim
 
     def bar(a0, ra, a1, rb, w0, w1, x0, x1):
         """One arm from (angle, radius) to (angle, radius), both faces machined."""

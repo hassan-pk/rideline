@@ -87,7 +87,7 @@ def fork_lower(m):
         a = math.radians(a)
         d = V(0, math.cos(a), math.sin(a))
         rows.append([AXLE_F + V(px * wd, 0, 0) + d * (0.350 + dr * wd) for px, dr in ((-0.086, -0.058), (-0.084, -0.030), (-0.066, -0.006), (-0.026, 0.004), (0, 0.007), (0.026, 0.004), (0.066, -0.006), (0.084, -0.030), (0.086, -0.058))])
-    m.add(N, panel(rows, m.sg(28, 7), m.sg(20, 6), 0.004, 0.010, back=not m.lod, towards=(0, 1, 0), sharp=60), mat='paint')
+    m.add(N, panel(rows, m.sg(24, 7), m.sg(18, 6), 0.004, 0.010, back=not m.lod, towards=(0, 1, 0), sharp=60), mat='paint')
     out = round_poly([(-0.040, 0.06), (0.030, 0.06), (0.020, 0.20), (0.050, 0.335), (-0.085, 0.300), (-0.030, 0.19)], 0.016, 2)
     m.add(N, plate(out, W(0.094, 0, 0.028), FWD, UP, 0.010, 0.003), 'gloss', GLOSS, both=True)
 
@@ -112,7 +112,7 @@ def steer(m):
     left = [bc, bc + V(0.070, 0, 0), V(0.130, 0.995, 1.160), V(0.215, 1.052, 1.080), V(0.285, 1.066, 0.990), g0 - d * 0.024, g0, g1]
     r = [0.0160, 0.0160, 0.0160, 0.0158, 0.0145, 0.0125, 0.0125, 0.0125]
     bar = [p * V(-1, 1, 1) for p in reversed(left[1:])] + left
-    m.add(N, tube(bar, r[:0:-1] + r, m.sg(17, 6), m.sg(60, 17)), 'coat', SATIN)
+    m.add(N, tube(bar, r[:0:-1] + r, m.sg(17, 6), m.sg(52, 17)), 'coat', SATIN)
     for sx in (1, -1):
         b = bc + V(sx * 0.050, 0, 0)
         m.add(N, rbox(b - UP * 0.032, (0.042, 0.066, 0.050), 0.009, 1, UP, FWD), 'coat', SATIN)
@@ -151,7 +151,7 @@ def steer(m):
     pot = p0 + out * 0.040 - d * 0.022 + V(0, 0.012, 0)
     m.add(N, rbox(pot, (0.046, 0.034, 0.068), 0.009, 2, (0, 1, 0), d).flipped(), 'coat', SATIN)
     m.add(N, rbox(pot + V(0, 0.021, 0), (0.049, 0.008, 0.072), 0.003, 1, (0, 1, 0), d).flipped(), 'brushed', srgb('8d8f91'))
-    m.add(N, tube([q * fl for q in (pot - d * 0.034, V(0.225, 1.060, 1.120), W(0.120, 0.72, 0.110), W(0.085, 0.60, 0.090))] + [W(0.050, 0.50, 0.075), W(0.090, 0.40, 0.012)], 0.0046, 7, 32), 'coat', HOSE, far=False)
+    m.add(N, tube([q * fl for q in (pot - d * 0.034, V(0.225, 1.060, 1.120), W(0.120, 0.72, 0.110), W(0.085, 0.60, 0.090))] + [W(0.050, 0.50, 0.075), W(0.090, 0.40, 0.012)], 0.0046, 6, 26), 'coat', HOSE, far=False)
     for q in (1, -1):
         m.add(N, tube([p * V(q, 1, 1) for p in (s0 + V(0, -0.022, 0.010), V(0.235, 1.030, 1.090), V(0.140, 0.975, 1.190), W(0.050, 0.62, 0.030), W(0.012, 0.56, 0))], 0.0050, 6, 20), 'coat', HOSE, far=False)
     # Round mirrors on stout stems
@@ -259,13 +259,13 @@ def cylinder(m, way):
         p = lathe(E(0, a0, 0), L, prof, seg, hint=(1, 0, 0), sharp=30, wobble=square)
         tip = lambda k: k // seg % 4 == 2  # the outer face of every fin is machined
         m.add(N, Part(p.v, [f for k, f in enumerate(p.f) if not tip(k)], None, 30), 'gloss', black)
-        m.add(N, Part(p.v, [f for k, f in enumerate(p.f) if tip(k)], None, 30), 'brushed', srgb('85888b'))
+        m.add(N, Part(p.v, [f for k, f in enumerate(p.f) if tip(k)], None, 30), 'brushed', srgb('5c5e61'))
     h0 = a0 + fins * pitch
     m.add(N, rbox(E(0, h0 + 0.032, 0), (0.168, 0.066, 0.150), 0.012, 1, L, Lf), 'coat', black)
     if not m.lod:
         for i in range(3):
             wx, wz = 0.1010, 0.0940
-            out = round_poly([(-wx, -wz), (wx, -wz), (wx, wz), (-wx, wz)], 0.030, 3)
+            out = round_poly([(-wx, -wz), (wx, -wz), (wx, wz), (-wx, wz)], 0.030, 2)
             q = E(0, h0 + 0.012 + i * 0.0180, 0)
             m.add(N, plate(out, q, (1, 0, 0), Lf, 0.0066, 0), 'gloss', black)
             ring = [q + V(p[0], 0, 0) * 1.006 + Lf * p[1] * 1.006 for p in out]
@@ -273,7 +273,7 @@ def cylinder(m, way):
     # Wide rocker cover: black, two machined ribs along it
     r0 = h0 + 0.064
     rings = []
-    for a, wx, wz, r in ((0.0, 0.0990, 0.0820, 0.024), (0.003, 0.1010, 0.0840, 0.026), (0.022, 0.1000, 0.0820, 0.028), (0.036, 0.0910, 0.0720, 0.030), (0.044, 0.0740, 0.0560, 0.028), (0.046, 0.0500, 0.0360, 0.020)):
+    for a, wx, wz, r in ((0.0, 0.1000, 0.0830, 0.025), (0.003, 0.1010, 0.0840, 0.026), (0.022, 0.1000, 0.0820, 0.028), (0.036, 0.0910, 0.0720, 0.030), (0.044, 0.0740, 0.0560, 0.028), (0.046, 0.0500, 0.0360, 0.020)):
         rings.append([E(p[0], r0 + a, 0) + Lf * p[1] for p in round_poly([(-wx, -wz), (wx, -wz), (wx, wz), (-wx, wz)], r, m.sg(5, 1))])
     m.add(N, loft(rings, True, 34), 'gloss', GLOSS)
     for b in (-0.026, 0.026):
@@ -338,7 +338,7 @@ def engine(m):
     k = m.sg(52, 12)
     m.add(N, lathe(ac, X, [(0, 0), (0, 0.086), (0.004, 0.0900), (0.012, 0.0900), (0.014, 0.084), (0.014, 0.060)], k), 'gloss', GLOSS)
     if not m.lod:
-        pleats = lathe(ac, X, [(0.014, 0.078), (0.044, 0.078)], 72, sharp=10)
+        pleats = lathe(ac, X, [(0.014, 0.078), (0.044, 0.078)], 60, sharp=10)
         for i in range(1, len(pleats.v), 2):
             pleats.v[i] = ac + (pleats.v[i] - ac) * V(1, 0.93, 0.93)
         m.add(N, pleats, 'coat', srgb('5a3a28'))
@@ -363,7 +363,7 @@ def exhaust(m, tops):
         L = np.linalg.norm(end - a)
         u = unit(V(0, 1, 0) - d * d[1])
         w = np.cross(d, u)
-        k = m.sg(28, 8)
+        k = m.sg(25, 8)
 
         def ring(s, r, cut=0.0):
             return [a + d * (s - r * math.cos(q) * cut) + u * math.cos(q) * r + w * math.sin(q) * r * 0.94 for q in np.arange(k) * 2 * math.pi / k]
@@ -394,7 +394,7 @@ def chassis(m):
     m.add(N, tube(bent([V(0, 0.855, 1.225), V(0, 0.835, 1.000), V(0, 0.735, 0.560), V(0, 0.690, 0.420)], 0.08, m), 0.0300, s), 'coat', SATIN)
     # Main tubes: from the head, inside the shrouds, under the engine and up to the pivot; a second pair above it
     low = [V(0.045, 0.800, 1.235), V(0.120, 0.560, 1.085), V(0.128, 0.215, 1.020), V(0.128, 0.205, 0.470), V(0.128, 0.390, 0.400), V(0.120, 0.660, 0.440)]
-    m.add(N, tube(bent(low, 0.09, m), 0.0220, s), 'gloss', GLOSS, both=True)
+    m.add(N, tube(bent(low, 0.09, m), 0.0220, m.sg(14, 6)), 'gloss', GLOSS, both=True)
     m.add(N, plate(round_poly([(1.090, 0.840), (1.215, 0.880), (1.250, 0.760), (1.150, 0.690)], 0.020, 2), (0.052, 0, 0), *ZY, 0.010, 0.002), 'coat', SATIN, both=True)
     m.add(N, plate(round_poly([(0.330, 0.300), (0.340, 0.460), (0.390, 0.560), (0.470, 0.540), (0.480, 0.400), (0.450, 0.260), (0.380, 0.240)], 0.030, m.sg(4, 1)), (0.139, 0, 0), *ZY, 0.026, 0.006), 'gloss', GLOSS, both=True)
     m.add(N, lathe(PIVOT + V(0.190, 0, 0), (1, 0, 0), [(-0.05, 0.034), (0.006, 0.034), (0.011, 0.029), (0.011, 0.018), (0.016, 0.016), (0.016, 0)], m.sg(24, 8)), 'brushed', ALU, both=True)
@@ -446,12 +446,19 @@ def front_block(m):
     G = surface(sh, 61, 41, 2)
     gn = grid_normals(G)
     gn = -gn if gn[30, 20, 0] < 0 else gn
-    q = lambda r, s, lift=0.003: G[int(round(r * 60)), int(round(s * 40))] + gn[int(round(r * 60)), int(round(s * 40))] * lift
+
+    def q(r, s, lift):
+        """Point on the shroud: r down (0..1), s forward (0..1)."""
+        i, j = min(int(r * 60), 59), min(int(s * 40), 39)
+        a, b = r * 60 - i, s * 40 - j
+        g = G + gn * lift
+        return (g[i, j] * (1 - b) + g[i, j + 1] * b) * (1 - a) + (g[i + 1, j] * (1 - b) + g[i + 1, j + 1] * b) * a
     m.add(N, panel([[q(r, s, 0.004) for s in np.linspace(0.12, 0.90, 7)] for r in (0.300, 0.3167, 0.3334)], m.sg(5, 3), m.sg(16, 4), 0.0015, 0.004, towards=(1, 0, 0)), 'brushed', ALU, both=True)
-    for i in range(4):
-        r = 0.42 + i * 0.055
-        a, b = q(r, 0.24, 0.001), q(r + 0.03, 0.74, 0.001)
-        m.add(N, rbox((a + b) / 2, (0.012, 0.010, np.linalg.norm(b - a)), 0.003, 1, (0.1, 1, 0), b - a), 'coat', srgb('0c0c0d'), both=True, far=False)
+    for i in range(4):  # satin slots, laid onto the waist
+        r0 = 25 + i * 4
+        slot = [[q((r0 + k + (4 - e) * 0.5) / 60, s, 0.0022) for e, s in enumerate((0.26, 0.38, 0.50, 0.62, 0.74))] for k in (0, 2)]
+        m.add(N, panel(slot, raw=True, thick=0.0015, roll=0.003, towards=(1, 0, 0)), 'coat', srgb('3a3c3f'), both=True, far=False)
+
     # Upper bridge between both shrouds, above the radiator
     br = [[V(x * w, y - 0.012 * x * x, z) for x in (-1, -0.5, 0, 0.5, 1)] for z, y, w in ((1.196, 0.755, 0.186), (1.170, 0.795, 0.186), (1.090, 0.820, 0.186))]
     m.add(N, panel(br, m.sg(6, 3), m.sg(12, 4), 0, 0, towards=(0, 1, 0.4)), 'coat', SATIN)
@@ -559,7 +566,7 @@ def tank(m):
 
     def blade(grow, lift):
         out = []
-        for z, lo, hi in ((1.075, 0.420, 0.505), (1.030, 0.335, 0.560), (0.940, 0.265, 0.585), (0.820, 0.235, 0.560), (0.700, 0.265, 0.500), (0.610, 0.330, 0.445)):
+        for z, lo, hi in ((1.092, 0.452, 0.470), (1.045, 0.350, 0.545), (0.940, 0.265, 0.585), (0.820, 0.235, 0.560), (0.700, 0.270, 0.490), (0.600, 0.365, 0.400)):
             z2 = 0.84 + (z - 0.84) * (1 + grow * 2.2)
             out.append([on(z2, s, lift) for s in np.linspace(lo - grow, hi + grow, 6)])
         return out
@@ -570,7 +577,7 @@ def tank(m):
     o = np.argsort(top[:, 2])
     at = lambda z: V(0, np.interp(z, top[o, 2], top[o, 1]), z)
     strip = [[at(z) + V(x * w, 0.0085 - 0.010 * x * x - (0.006 if abs(x) == 1 else 0), 0) for x in (-1, -0.8, 0, 0.8, 1)] for z, w in ((1.130, 0.034), (1.050, 0.052), (0.930, 0.060), (0.800, 0.054), (0.660, 0.040), (0.540, 0.028), (0.470, 0.022))]
-    m.add(N, panel(strip, m.sg(30, 7), m.sg(12, 4), 0.002, 0.008, towards=(0, 1, 0)), 'coat', SATIN)
+    m.add(N, panel(strip, m.sg(24, 7), m.sg(10, 4), 0.002, 0.008, towards=(0, 1, 0)), 'coat', SATIN)
     q = at(0.930) + V(0, 0.008, 0)
     m.add(N, lathe(q, (0, 1, -0.03), [(-0.004, 0.050), (0.006, 0.0495), (0.009, 0.046), (0.009, 0.040), (0.006, 0.039), (0.006, 0.036), (0.011, 0.034), (0.013, 0.029), (0.013, 0)], m.sg(34, 10)), 'brushed', ALU)
     if not m.lod:
@@ -603,13 +610,13 @@ def cushion(m, st, nu, nv):
 def seat_and_tail(m):
     N = 'frame'
     cushion(m, [(0.530, 0.070, 0.842, 0.050), (0.490, 0.096, 0.806, 0.060), (0.430, 0.130, 0.768, 0.066), (0.360, 0.160, 0.750, 0.070), (0.280, 0.176, 0.749, 0.072), (0.200, 0.176, 0.762, 0.072),
-                (0.145, 0.166, 0.790, 0.080), (0.105, 0.150, 0.822, 0.086), (0.078, 0.132, 0.836, 0.082), (0.058, 0.112, 0.834, 0.070)], 34, 26)
+                (0.145, 0.166, 0.790, 0.080), (0.105, 0.150, 0.822, 0.086), (0.078, 0.132, 0.836, 0.082), (0.058, 0.112, 0.834, 0.070)], 32, 24)
     cushion(m, [(0.046, 0.108, 0.868, 0.044), (0.020, 0.122, 0.880, 0.052), (-0.050, 0.124, 0.886, 0.054), (-0.130, 0.112, 0.886, 0.050), (-0.190, 0.092, 0.880, 0.042), (-0.222, 0.070, 0.868, 0.030)], 20, 24)
     # Tail: rises under the saddle in one move and ends short behind the second pad
     tp = [
-        [(.150, .700, .500), (.172, .695, .380), (.176, .700, .250), (.166, .745, .130), (.142, .805, .020), (.128, .838, -.080), (.100, .848, -.180), (.066, .846, -.250)],
-        [(.158, .655, .505), (.186, .650, .380), (.190, .660, .250), (.180, .708, .125), (.158, .772, .012), (.140, .808, -.086), (.110, .822, -.190), (.072, .824, -.262)],
-        [(.140, .610, .505), (.170, .605, .380), (.174, .620, .245), (.164, .672, .118), (.142, .738, .004), (.124, .778, -.092), (.096, .798, -.195), (.060, .806, -.262)],
+        [(.142, .706, .560), (.172, .695, .400), (.176, .700, .250), (.166, .745, .130), (.142, .805, .020), (.128, .838, -.080), (.100, .848, -.180), (.066, .846, -.250)],
+        [(.146, .694, .560), (.186, .652, .400), (.190, .660, .250), (.180, .708, .125), (.158, .772, .012), (.140, .808, -.086), (.110, .822, -.190), (.072, .824, -.262)],
+        [(.140, .682, .558), (.170, .612, .395), (.174, .620, .245), (.164, .672, .118), (.142, .738, .004), (.124, .778, -.092), (.096, .798, -.195), (.060, .806, -.262)],
     ]
     m.add(N, panel(tp, m.sg(11, 5), m.sg(28, 9), 0.004, 0.012, back=False, towards=(1, 0, 0), sharp=24, crease=1), mat='paint', both=True)
     # Brushed side plate along the tail
