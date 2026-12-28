@@ -12,14 +12,14 @@ export interface Day {
   /** Haze per metre at the valley floor, and the height over which it thins out. */ hazeDensity: number; hazeHeight: number;
   /** Light coming back from the ground. */ ground: [number, number, number];
   cloud: [number, number, number]; cloudShade: [number, number, number];
-  skyPower: number; exposure: number;
+  skyPower: number; /** How strongly the sky lights things. */ fill: number; exposure: number;
 }
 export const LATE_MORNING: Day = {
-  sun: [-0.56, 0.62, -0.55], sunColor: [1, 0.93, 0.82], sunPower: 4.6,
+  sun: [-0.72, 0.6, -0.3], sunColor: [1, 0.93, 0.82], sunPower: 5.8,
   zenith: [0.075, 0.2, 0.52], horizon: [0.5, 0.67, 0.86],
-  haze: [0.42, 0.56, 0.74], hazeSun: [0.86, 0.84, 0.78], hazeDensity: 0.00013, hazeHeight: 1500,
+  haze: [0.42, 0.56, 0.74], hazeSun: [0.86, 0.84, 0.78], hazeDensity: 0.000085, hazeHeight: 1500,
   ground: [0.26, 0.22, 0.17], cloud: [1.25, 1.22, 1.18], cloudShade: [0.5, 0.57, 0.68],
-  skyPower: 1.0, exposure: 0.78,
+  skyPower: 1.0, fill: 0.62, exposure: 0.78,
 };
 
 const v3 = (c: readonly number[]) => `vec3(${c.map((x) => x.toFixed(4)).join(',')})`;

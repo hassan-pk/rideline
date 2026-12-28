@@ -55,7 +55,7 @@ export function buildRoadside(ground: Ground, p: Placement, pictures: Pictures):
   const y = (x: number, z: number) => ground.sample(x, z, hit).y;
 
   // Guard rail: the usual wave profile, rolled steel, dull zinc. (out from the road, height)
-  const zinc = new MeshStandardMaterial({ color: 0x9a9da0, roughness: 0.55, metalness: 0.75, side: 2 });
+  const zinc = new MeshStandardMaterial({ color: 0xb4b2ac, roughness: 0.55, metalness: 0.45, side: 2 });
   zinc.name = 'zinc';
   zinc.onBeforeCompile = (s) => {
     s.uniforms.tMacro = { value: pictures.macro };
@@ -80,7 +80,7 @@ float roughnessFactor = mix(0.42 + 0.25 * d1.b, 0.9, rust);`)
         const t = Math.hypot(o1 - o0, h1 - h0), n = (h1 - h0) / t, up = -(o1 - o0) / t; // towards the road
         b.vertex(a.x + lx * o, base + h, a.z + lz * o, lx * n, up, lz * n);
       }
-      if (row++) for (let i = 0; i < w - 1; i++) { const q = (row - 1) * w + i, l = q - w; if (r.side > 0) b.quad(l, l + 1, q + 1, q); else b.quad(l, q, q + 1, l + 1); }
+      if (row++) for (let i = 0; i < w - 1; i++) { const q = (row - 1) * w + i, l = q - w; if (r.side > 0) b.quad(l, q, q + 1, l + 1); else b.quad(l, l + 1, q + 1, q); }
       if (s >= r.s1) break;
       s = Math.min(r.s1, s + (Math.abs(road.at(s).curvature) > 0.03 ? 1 : 2));
     }

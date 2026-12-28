@@ -88,8 +88,8 @@ function pineGeometry(seed: number, cards: number, rows: number, sides: number):
     const f = Math.pow((c + r() * 0.6) / cards, 0.92), y = low + (0.985 - low) * f, up = 1 - f;
     const turn = c * 2.39996 + r() * 0.7;
     // Longest a third up; the lowest ones are thin and hang.
-    const L = (0.05 + 0.215 * Math.pow(up, 0.75) * (0.72 + 0.28 * Math.min(1, f * 6))) * slim * (0.75 + r() * 0.5) * Math.sqrt(46 / Math.max(cards, 22)) ** 0.8;
-    const rise = -0.30 + 0.95 * Math.pow(f, 1.4) + (r() - 0.5) * 0.35, W = L * (0.46 + 0.10 * r()), roll = (r() - 0.5) * 1.5, fold = 0.22 + r() * 0.2;
+    const L = (0.05 + 0.215 * Math.pow(up, 0.75) * (0.72 + 0.28 * Math.min(1, f * 6))) * slim * (0.75 + r() * 0.5) * (cards < 60 ? 1.12 : 1);
+    const rise = -0.30 + 0.95 * Math.pow(f, 1.4) + (r() - 0.5) * 0.35, W = L * (0.34 + 0.10 * r()), roll = (r() - 0.5) * 1.5, fold = 0.3 + r() * 0.3;
     const dx = Math.sin(turn), dz = Math.cos(turn), first = b.count;
     for (let i = 0; i <= rows; i++) for (const side of [-1, 0, 1]) {
       const t = i / rows, h = L * t * Math.cos(rise), g = L * (t * Math.sin(rise) - 0.24 * t * t + 0.02);
@@ -101,6 +101,21 @@ function pineGeometry(seed: number, cards: number, rows: number, sides: number):
       b.put('tone', false, (0.34 + 0.72 * Math.min(1, Math.hypot(x, z) / (0.05 + 0.2 * up))) * (0.72 + 0.33 * f), 0);
     }
     for (let i = 0; i < rows; i++) for (let s = 0; s < 2; s++) { const k = first + i * 3 + s; b.quad(k, k + 1, k + 4, k + 3); }
+  }
+  return b.geometry();
+}
+
+/** A low bush of branch cards that spread from the ground. */
+function bushGeometry(): BufferGeometry {
+  const b = new Builder(), r = random(77);
+  for (let c = 0; c < 11; c++) {
+    const turn = c * 2.4 + r(), rise = 0.35 + 0.95 * r(), L = 0.75 + 0.35 * r(), W = 0.30 + 0.12 * r(), dx = Math.sin(turn), dz = Math.cos(turn), k = b.count, roll = (r() - 0.5) * 1.4;
+    for (const t of [0, 1]) for (const side of [-1, 1]) {
+      const h = L * t * Math.cos(rise), y = L * t * Math.sin(rise) + side * W * Math.sin(roll) * (0.4 + 0.6 * t), s = side * W * Math.cos(roll);
+      b.vertex(dx * h + dz * s, y, dz * h - dx * s, dx * 0.5, 0.75, dz * 0.5);
+      b.put('uv', false, 0.5 + side * 0.49, 0.04 + 0.95 * t); b.put('tone', false, 0.55 + 0.5 * t, 0);
+    }
+    b.quad(k, k + 1, k + 3, k + 2);
   }
   return b.geometry();
 }
@@ -162,9 +177,11 @@ function farPineMaterial(target: WebGLRenderTarget): MeshStandardMaterial {
       .replace('#include <beginnormal_vertex>', `
 vec2 toCam = normalize(cameraPosition.xz - instanceMatrix[3].xz + 0.001);
 vec3 side = vec3(toCam.y, 0.0, -toCam.x);
-vec3 objectNormal = normalize(side * position.x * 3.0 + vec3(0.0, 0.62, 0.0) + vec3(toCam.x, 0.0, toCam.y) * 0.45);`)
+vec3 nw = normalize(side * position.x * 3.0 + vec3(0.0, 0.62, 0.0) + vec3(toCam.x, 0.0, toCam.y) * 0.45);
+vec3 objectNormal = nw * mat3(instanceMatrix); // undoes the turn of the instance`)
       .replace('#include <begin_vertex>', `
-vec3 transformed = side * position.x + vec3(0.0, position.y, 0.0);
+mat3 tm = mat3(instanceMatrix); vec3 s2 = vec3(dot(tm[0], tm[0]), dot(tm[1], tm[1]), dot(tm[2], tm[2]));
+vec3 transformed = ((side * position.x * sqrt(s2.x) + vec3(0.0, position.y * sqrt(s2.y), 0.0)) * tm) / s2;
 vT = vec2((position.x * 2.0 + 0.5 + step(0.5, fract(instanceMatrix[3].x * 0.5))) * 0.5, position.y);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vT; uniform sampler2D tTree;')
       .replace('#include <map_fragment>', 'vec4 t = texture2D(tTree, vT); diffuseColor.rgb = t.rgb * t.rgb / max(t.a * t.a, 0.05); diffuseColor.a = t.a * 1.35;')
@@ -197,7 +214,7 @@ vMapUv.x += floor(fract(at.x * 1.37 + at.y * 2.11) * 4.0) * 0.25;
 float gust = sin(time * 1.7 + at.x * 0.21 + at.y * 0.13) + 0.5 * sin(time * 4.3 + at.x * 0.9);
 transformed.xz += position.y * position.y * gust * 0.05;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vH;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.55 + 0.5 * vH;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat lum = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, 0.72) * vec3(1.0, 0.97, 0.98) * (0.72 + 0.5 * vH);')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= 0.45 + 0.55 * vH; reflectedLight.indirectSpecular *= 0.0;');
   };
@@ -236,10 +253,10 @@ interface Cell { n: number; tufts: Listed; stones: Listed; y: number }
 export class Plants {
   readonly group = new Group();
   readonly time = { value: 0 };
-  private readonly trees: Listed; private readonly rocks: Listed;
+  private readonly trees: Listed; private readonly rocks: Listed; private readonly bushes: Listed;
   private readonly near: Crowd[]; private readonly middle: Crowd[]; private readonly far: Crowd;
   private readonly rockNear: Crowd[]; private readonly rockFar: Crowd[];
-  private readonly tufts: Crowd; private readonly stones: Crowd;
+  private readonly bush: Crowd; private readonly tufts: Crowd; private readonly stones: Crowd;
   private readonly pictures: { target: WebGLRenderTarget; draw(r: WebGLRenderer): void };
   private readonly cells = new Map<number, Cell>();
   private readonly view = new View();
@@ -259,7 +276,15 @@ export class Plants {
     this.rocks = listed(p.rocks.length);
     p.rocks.forEach((r: Rock, i) => setItem(this.rocks, i, r.x, r.y, r.z, r.turn, r.r, r.r, r.r, 0.92 + 0.16 * ((r.turn * 3.7) % 1), 0.02, r.shape));
 
-    const pine = pineMaterial(pics, this.time), fine = [3, 8].map((s) => pineGeometry(s, 84, 2, 7)), rough = [3, 8].map((s) => pineGeometry(s, 34, 1, 4));
+    this.bushes = listed(p.bushes.length);
+    p.bushes.forEach((t, i) => {
+      setItem(this.bushes, i, t.x, t.y, t.z, t.turn, t.height * 1.25, t.height, t.height * 1.25, 1, 0, 0);
+      // Sage grey, olive, and some that are dry and brown.
+      const c = t.tint < 0.55 ? [1.55, 1.42, 1.5] : t.tint < 0.85 ? [1.25, 1.12, 0.95] : [1.95, 1.35, 1.0], k = 0.8 + 0.4 * ((t.turn * 5.1) % 1);
+      this.bushes.color.set([c[0] * k, c[1] * k, c[2] * k], i * 3);
+    });
+
+    const pine = pineMaterial(pics, this.time), fine = [3, 8].map((s) => pineGeometry(s, 128, 1, 6)), rough = [3, 8].map((s) => pineGeometry(s, 46, 1, 3));
     this.near = fine.map((g, i) => new Crowd(g, pine, 160, 'pine near ' + i, true));
     this.middle = rough.map((g, i) => new Crowd(g, pine, 420, 'pine middle ' + i, true));
     this.pictures = pinePictures(fine, pics);
@@ -269,16 +294,17 @@ export class Plants {
     this.far = new Crowd(card.geometry(), farPineMaterial(this.pictures.target), all.length, 'pine far', false);
     this.rockNear = [1, 2, 3].map((s) => new Crowd(rockGeometry(s * 5, 4), rockMaterial, 120, 'rock near ' + s, true));
     this.rockFar = [1, 2, 3].map((s) => new Crowd(rockGeometry(s * 5, 1), rockMaterial, 260, 'rock far ' + s, true));
+    this.bush = new Crowd(bushGeometry(), pine, 1500, 'bushes', false);
     this.tufts = new Crowd(tuftGeometry(), tuftMaterial(pics, this.time), 9000, 'tufts', false);
     this.stones = new Crowd(rockGeometry(40, 0), rockMaterial, 1600, 'stones', false);
-    for (const c of [...this.near, ...this.middle, this.far, ...this.rockNear, ...this.rockFar, this.tufts, this.stones]) this.group.add(c.mesh);
+    for (const c of [...this.near, ...this.middle, this.far, ...this.rockNear, ...this.rockFar, this.bush, this.tufts, this.stones]) this.group.add(c.mesh);
   }
 
   /** Once the textures are there. */
   paint(renderer: WebGLRenderer): void { this.pictures.draw(renderer); this.dirty = true; }
 
   setQuality(q: 0 | 1 | 2): void {
-    this.reach = [{ near: 22, middle: 75, grass: 26, density: 90 }, { near: 36, middle: 110, grass: 40, density: 170 }, { near: 55, middle: 170, grass: 52, density: 230 }][q];
+    this.reach = [{ near: 22, middle: 75, grass: 24, density: 130 }, { near: 36, middle: 110, grass: 38, density: 330 }, { near: 55, middle: 170, grass: 50, density: 400 }][q];
     this.cells.clear(); this.dirty = true;
   }
 
@@ -296,8 +322,8 @@ export class Plants {
       if (hit.surface !== 'grass' && hit.surface !== 'dirt') continue;
       if (hit.ny < 0.8 || Math.abs(x - riverX(z)) < 34) continue;
       const g = growth(x, z), clump = noise(x / 3.1, z / 3.1) * 0.7 + noise(x / 11 + 3, z / 11) * 0.6;
-      if (a > (0.12 + 0.88 * g) * Math.max(0.05, 0.5 + clump)) continue;
-      const h = (0.20 + 0.34 * b * b + 0.12 * Math.max(0, clump)) * (0.65 + 0.35 * g);
+      if (a > (0.15 + 0.85 * g) * Math.max(0.10, 0.5 + 1.1 * clump)) continue;
+      const h = (0.15 + 0.34 * b * b * b + 0.12 * Math.max(0, clump)) * (0.65 + 0.35 * g);
       setItem(tufts, t++, x, hit.y - 0.03, z, turn, h * 1.05, h, h * 1.05, 0.8 + 0.3 * tone, 0.10 * (r() - 0.35) - 0.05 * Math.max(0, clump), 0);
     }
     for (let k = 0; k < 36; k++) {
@@ -318,7 +344,7 @@ export class Plants {
     if (!v.set(camera) && !this.dirty) return;
     this.dirty = false;
     const { near, middle, grass } = this.reach;
-    for (const c of [...this.near, ...this.middle, this.far, ...this.rockNear, ...this.rockFar, this.tufts, this.stones]) c.begin();
+    for (const c of [...this.near, ...this.middle, this.far, ...this.rockNear, ...this.rockFar, this.bush, this.tufts, this.stones]) c.begin();
     const t = this.trees;
     for (let i = 0; i < t.n; i++) {
       const h = t.size[i], d = v.see(t.pos[i * 3], t.pos[i * 3 + 1] + h / 2, t.pos[i * 3 + 2], h * 0.55, 28);
@@ -331,6 +357,11 @@ export class Plants {
       if (d < 0 || d > 140 + s * 220) continue;
       (d < 12 + s * 22 ? this.rockNear : this.rockFar)[r.shape[i]].add(r.matrix, i * 16, r.color, i * 3);
     }
+    const u = this.bushes, last = middle * 1.15;
+    for (let i = 0; i < u.n; i++) {
+      const d = v.see(u.pos[i * 3], u.pos[i * 3 + 1], u.pos[i * 3 + 2], u.size[i], 0);
+      if (d >= 0 && d < last * (0.4 + 0.6 * u.size[i])) this.bush.add(u.matrix, i * 16, u.color, i * 3);
+    }
     const n = Math.ceil(grass / CELL), ci = Math.floor(v.x / CELL), cj = Math.floor(v.z / CELL);
     for (let j = cj - n; j <= cj + n; j++) for (let i = ci - n; i <= ci + n; i++) {
       const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL, flat = Math.hypot(x - v.x, z - v.z);
@@ -342,6 +373,6 @@ export class Plants {
       for (let k = Math.floor(c.tufts.n * part) - 1; k >= 0; k--) this.tufts.add(c.tufts.matrix, k * 16, c.tufts.color, k * 3);
       if (flat < 30) for (let k = 0; k < c.stones.n; k++) this.stones.add(c.stones.matrix, k * 16, c.stones.color, k * 3);
     }
-    for (const c of [...this.near, ...this.middle, this.far, ...this.rockNear, ...this.rockFar, this.tufts, this.stones]) c.end();
+    for (const c of [...this.near, ...this.middle, this.far, ...this.rockNear, ...this.rockFar, this.bush, this.tufts, this.stones]) c.end();
   }
 }

@@ -36,6 +36,7 @@ export function createWorld(scene: Scene, renderer: WebGLRenderer, quality: Qual
   const add = (...o: Object3D[]) => scene.add(...o);
   add(sky, sun, sun.target, buildLand(ground, new Shade(placement, day.sun), land, quality), buildAsphalt(ground, asphalt), buildRoadside(ground, placement, pictures), buildRiver(ground, pictures, plants.time), plants.group);
   scene.environment = skyLight(renderer, sky);
+  scene.environmentIntensity = day.fill;
 
   const ready = Promise.all([
     loaded.then(() => {

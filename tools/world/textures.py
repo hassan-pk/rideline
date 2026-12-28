@@ -59,12 +59,12 @@ def tile(src, name, target, chroma=0.5, contrast=1.0, flat=0.75, nsize=512, bump
     save(np.stack([v[..., 0] * 0.5 + 0.5, v[..., 1] * 0.5 + 0.5, h], -1), name + '_n', 82, nsize)
 
 def tiles():
-    tile('withered_grass', 'grass', (158, 141, 98), 0.8, 1.15)
+    tile('withered_grass', 'grass', (160, 145, 111), 0.7, 1.35)
     tile('gravelly_sand', 'dirt', (146, 126, 101), 0.6, 1.2)
     tile('rocky_trail', 'scree', (141, 133, 122), 0.5, 1.0)
     tile('rock_face_03', 'rock', (131, 121, 109), 0.6, 1.25, 0.6)
     tile('rock_ground_02', 'gravel', (143, 136, 125), 0.35, 1.1)
-    tile('asphalt_04', 'asphalt', (104, 104, 105), 0.2, 1.3, 1.0)
+    tile('asphalt_04', 'asphalt', (116, 114, 110), 0.15, 1.35, 1.0)
     tile('stacked_stone_wall', 'wall', (134, 126, 115), 0.4, 0.85, 0.5)
     tile('pine_bark', 'bark', (104, 84, 68), 0.5, 1.0, nsize=256, q=60)
 
@@ -86,7 +86,7 @@ def road():
     wear = np.clip((big * 0.65 + fine * 0.6 - 0.40) * 5, 0, 1)
     paint = paint * (0.30 + 0.70 * wear)
     # Patches of newer asphalt and tar bands.
-    patches = [(rnd.uniform(0.3, 4.6), rnd.uniform(0, 25), rnd.uniform(0.7, 1.7), rnd.uniform(1.0, 4.5)) for _ in range(4)]
+    patches = [(0.45, 7.2, 1.5, 2.6), (4.1, 14.6, 1.9, 1.2), (3.55, 21.8, 1.3, 3.0)]
     def patch(d, dy):
         for x, y, w, h in patches:
             p = [(x, y), (x + w, y + rnd.uniform(-.06, .06)), (x + w + .04, y + h), (x - .05, y + h + .05)]
@@ -145,27 +145,27 @@ def pine():
     S = 3; N = 512 * S; r = random.Random(11); im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     twigs = []
     def grow(x, y, a, l, w, depth):
-        n = max(3, int(l / (12 * S)))
+        n = max(3, int(l / (13 * S)))
         for i in range(n):
             nx = x + math.sin(a) * l / n; ny = y - math.cos(a) * l / n
             twigs.append((x, y, nx, ny, w * (1 - .6 * i / n), a, depth, i / n)); x, y = nx, ny; a += r.gauss(0, .05) + (0.03 if a < 0 else -0.03) * (depth > 0)
             if depth < 2 and i > 0:
                 for sd in (-1, 1):
-                    if r.random() < (.42 if depth == 0 else .20): grow(x, y, a + sd * r.uniform(.65, 1.0), l * (.66 if depth == 0 else .40) * (1 - .66 * i / n) * r.uniform(.7, 1.1), w * .55, depth + 1)
+                    if r.random() < (.62 if depth == 0 else .26): grow(x, y, a + sd * r.uniform(.75, 1.05), l * (.60 if depth == 0 else .34) * (1 - .66 * i / n) * r.uniform(.7, 1.1), w * .55, depth + 1)
     grow(N / 2, N * .995, 0, N * .84, 6 * S, 0)
     for x, y, nx, ny, w, a, dep, f in twigs: d.line([x, y, nx, ny], fill=(82, 64, 48, 255), width=max(1, int(w)))
     order = []
     for x, y, nx, ny, w, a, dep, f in twigs:
         if dep == 0 and f < .3: continue
-        for k in range(17 if dep else 13):
-            t = r.random(); order.append((x + (nx - x) * t, y + (ny - y) * t, a + r.choice([-1, 1]) * r.uniform(.25, 1.05), r.uniform(17, 31) * S, dep))
+        for k in range(17 if dep else 14):
+            t = r.random(); order.append((x + (nx - x) * t, y + (ny - y) * t, a + r.choice([-1, 1]) * r.uniform(.25, 1.05), r.uniform(10, 19) * S, dep))
     r.shuffle(order)
     for q, (x, y, a, l, dep) in enumerate(order):
-        lit = .55 + .6 * q / len(order) + r.uniform(-.12, .12); base = (74, 92, 50) if r.random() > .10 else (122, 112, 62)
-        if r.random() < .25: base = (92, 112, 60)
+        lit = .42 + .72 * q / len(order) + r.uniform(-.12, .12); base = (80, 92, 58) if r.random() > .12 else (120, 108, 66)
+        if r.random() < .25: base = (98, 112, 70)
         c = tuple(int(min(255, v * lit)) for v in base) + (255,)
         mxx = x + math.sin(a) * l * .5 + r.gauss(0, S); my_ = y - math.cos(a) * l * .5 + r.gauss(0, S)
-        d.line([x, y, mxx, my_, x + math.sin(a) * l, y - math.cos(a) * l + 1.5 * S], fill=c, width=int(round(1.35 * S)), joint='curve')
+        d.line([x, y, mxx, my_, x + math.sin(a) * l, y - math.cos(a) * l + 1.5 * S], fill=c, width=int(round(1.15 * S)), joint='curve')
     sprite(im, 'pine', (512, 512))
 
 def grass():

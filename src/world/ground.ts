@@ -76,7 +76,9 @@ export function natural(x: number, z: number): number {
   // Bed, gravel banks, first terrace.
   let y = level - 1.1 + 2.1 * step((a - half + 5) / 14) + 3.4 * step((a - 34) / 34);
   // The flank with the road is mild for 600 m, the other side climbs at once.
-  y += u > 0 ? 0.088 * soft(u, 85, 40) + 0.42 * soft(u, 720, 170) : 0.2 * soft(a, 75, 40) + 0.42 * soft(a, 210, 110);
+  // Spurs and side valleys: the walls step forward and back.
+  const spur = 0.5 + 0.5 * noise(x / 1500 + 5.3, z / 1050 + 0.4) + 0.22 * noise(x / 600, z / 420);
+  y += u > 0 ? 0.088 * soft(u, 85, 40) + (0.12 + 0.5 * spur) * soft(u, 720, 170) : 0.2 * soft(a, 75, 40) + (0.06 + 0.5 * spur) * soft(a, 210, 110);
   const flank = step((a - 60) / 160);
   if (flank > 0) {
     const wx = x + 40 * noise(x / 210, z / 210), wz = z + 40 * noise(x / 190 + 7, z / 190);
@@ -94,7 +96,7 @@ export function natural(x: number, z: number): number {
       if (d < 1) tall += PEAKS[i + 3] * (1 - d) * (1 - d);
     }
     y += grow * tall * (1950 * ridges(wx / 3700 + 4.2, wz / 3700 + 1.7, 6) + 260 * (tall - 0.8));
-    y -= 0.42 * soft(a, 1500, 500); // the steady climb of the flanks ends, the ridges take over
+    y -= (0.1 + 0.5 * spur) * soft(a, 1500, 500); // the steady climb of the flanks ends, the ridges take over
   }
   return y;
 }

@@ -4,7 +4,7 @@ const SHOTS = {
   straight: { s: '125', look: '40' }, sweep: { s: '455', look: '30' }, lake: { s: '560', look: '28' }, climb: { s: '900', look: '26' },
   hairpin: { s: '1040', look: '22', h: '1.7' }, inhair: { s: '1312', look: '16', o: '1.8' }, high: { s: '1660', look: '30' }, down: { s: '1890', look: '30' }, fork: { s: '2185', look: '30' },
   valley: { eye: '520,14,210', at: '-140,0,420', fov: '58' }, valley2: { eye: '470,30,330', at: '60,0,-250', fov: '55' }, peaks: { eye: '-14,2.2,250', at: '-60,40,900', fov: '50' },
-  pad: { eye: '4,1.6,20', at: '45,0,95' }, tarmac: { s: '330', look: '6', h: '1.2', lh: '0' }, verge: { s: '700', o: '2.6', look: '12', h: '1.1', lh: '0.2' }, chase: { s: '1540', o: '1', look: '24', h: '2.3' },
+  pad: { eye: '4,1.6,20', at: '45,0,95' }, tarmac: { s: '330', look: '6', h: '1.2', lh: '0' }, verge: { s: '700', o: '2.6', look: '12', h: '1.1', lh: '0.2' }, tree: { s: '548', o: '2', look: '9', h: '1.6', lh: '3' }, chase: { s: '1540', o: '1', look: '24', h: '2.3' },
 };
 (async () => {
   const [url, out, quality = '1', ...names] = process.argv.slice(2);

@@ -4,26 +4,53 @@
 import sharp from 'sharp';
 import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { FIELD, natural } from '../../src/world/ground.ts';
+import { FIELD, natural, noise } from '../../src/world/ground.ts';
 
-const N = 1024, SIZE = 14336, X0 = 250 - SIZE / 2, Z0 = 150 - SIZE / 2, C = SIZE / N;
-const h = new Float32Array(N * N), first = new Float32Array(N * N), keep = new Float32Array(N * N), flow = new Float32Array(N * N), fill = new Float32Array(N * N);
+const SIZE = 14336, X0 = 250 - SIZE / 2, Z0 = 150 - SIZE / 2;
+let N = 256, C = SIZE / N;
+let h, keep, flow, fill;
 const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
-for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-  const x = X0 + i * C, z = Z0 + j * C, k = j * N + i;
-  h[k] = first[k] = natural(x, z);
-  const cx = FIELD.x0 + FIELD.size / 2, cz = FIELD.z0 + FIELD.size / 2, r = FIELD.size / 2;
-  keep[k] = smooth((Math.max(Math.abs(x - cx), Math.abs(z - cz)) - r - 30) / 500); // nothing changes where the game has its own ground
+/** Nothing changes where the game has its own ground. */
+const free = (x, z) => smooth((Math.max(Math.abs(x - FIELD.x0 - FIELD.size / 2), Math.abs(z - FIELD.z0 - FIELD.size / 2)) - FIELD.size / 2 - 30) / 500);
+/** Next finer grid: nature's shape plus what has been worn away so far. */
+function refine(n) {
+  const old = h, M = N, change = old && old.map((v, k) => v - natural(X0 + (k % M) * C, Z0 + Math.floor(k / M) * C));
+  N = n; C = SIZE / N;
+  h = new Float32Array(N * N); keep = new Float32Array(N * N); flow = new Float32Array(N * N); fill = new Float32Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = X0 + i * C, z = Z0 + j * C, k = j * N + i;
+    keep[k] = free(x, z); h[k] = natural(x, z);
+    if (change) {
+      const u = Math.min(M - 1.001, (i * M) / N), v = Math.min(M - 1.001, (j * M) / N), a = u | 0, b = v | 0, p = u - a, q = v - b, o = b * M + a;
+      h[k] += (change[o] * (1 - p) + change[o + 1] * p) * (1 - q) + (change[o + M] * (1 - p) + change[o + M + 1] * p) * q;
+    }
+  }
+}
+/** Broken rock: sharp small crests, more of them where it is high and steep. */
+function crags(size, tall) {
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = X0 + i * C, z = Z0 + j * C, k = j * N + i;
+    const r = 1 - Math.abs(noise(x / size, z / size) + 0.5 * noise(x / size * 2.1 + 9, z / size * 2.1)) * 1.4;
+    h[k] += keep[k] * tall * (r - 0.4) * smooth((h[k] - 250) / 700);
+  }
 }
 let seed = 1;
 const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
+/** Too steep slopes slide down, to all eight sides at once, so that the grid's directions do not show. */
 function talus(rounds, limit) {
-  const m = limit * C;
-  for (let r = 0; r < rounds; r++) for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
-    const k = j * N + i; let low = k, d = 0;
-    for (const q of [k - 1, k + 1, k - N, k + N]) if (h[k] - h[q] > d) { d = h[k] - h[q]; low = q; }
-    if (d > m) { const v = (d - m) * 0.45 * keep[k]; h[k] -= v; h[low] += v; fill[low] += v; }
+  const side = [[1, 1], [-1, 1], [N, 1], [-N, 1], [N + 1, 1.4142], [N - 1, 1.4142], [1 - N, 1.4142], [-1 - N, 1.4142]], move = new Float32Array(N * N);
+  for (let r = 0; r < rounds; r++) {
+    move.fill(0);
+    for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
+      const k = j * N + i; let sum = 0, most = 0;
+      for (const [o, l] of side) { const d = h[k] - h[k + o] - limit * C * l; if (d > 0) { sum += d; if (d > most) most = d; } }
+      if (!sum) continue;
+      const v = most * 0.5 * keep[k];
+      move[k] -= v;
+      for (const [o, l] of side) { const d = h[k] - h[k + o] - limit * C * l; if (d > 0) move[k + o] += (v * d) / sum; }
+    }
+    for (let k = 0; k < h.length; k++) h[k] += move[k];
   }
 }
 function rain(drops) {
@@ -53,10 +80,9 @@ function rain(drops) {
     }
   }
 }
-talus(30, 1.35);
-rain(1_300_000);
-talus(25, 1.15);
-rain(350_000);
+refine(256); talus(40, 1.0); rain(50_000); talus(10, 0.95);
+refine(512); crags(420, 62); talus(20, 1.15); rain(120_000); talus(10, 1.1);
+refine(1024); crags(150, 26); talus(12, 1.35); rain(220_000); talus(10, 1.3);
 
 // Heights for the mesh, half the resolution, in decimetres.
 const M = 512, out = new Uint16Array(M * M);
@@ -79,10 +105,13 @@ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
   let mean = 0; for (const [a, b] of [[4, 0], [-4, 0], [0, 4], [0, -4], [3, 3], [-3, 3], [3, -3], [-3, -3]]) mean += at(i + a, j + b) / 8;
   const hollow = Math.max(-1, Math.min(1, (mean - h[k]) / 22));
   // Snow lies high, in hollows and gullies, less on steep and on sunny sides, never on walls.
-  const steep = 1 - 1 / l, sun = (sx * -0.55 + sz * -0.5) / l;
+  const steep = 1 - 1 / l, sun = (sx * -0.7 + sz * -0.3) / l;
   let snow = smooth((h[k] - 900 + 330 * hollow - 260 * sun - 60 * Math.min(4, fill[k] * -0.02)) / 420) * smooth((0.50 + 0.10 * hollow - steep + 0.16 * smooth((h[k] - 1300) / 900)) / 0.12);
-  n[k * 3] = 127.5 + 127.5 * (sx / l); n[k * 3 + 1] = 127.5 + 127.5 * (sz / l); n[k * 3 + 2] = 255 * snow;
-  const lit = Math.max(0.12, (sx * -0.55 + 0.66 + sz * -0.5) / l) * 1.15, o = ((N - 1 - j) * N + (N - 1 - i)) * 3;
+  // Snow lies smooth: its normals come from a wider neighbourhood.
+  const wx = (at(i - 4, j) - at(i + 4, j)) / (8 * C), wz = (at(i, j - 4) - at(i, j + 4)) / (8 * C), wl = Math.hypot(wx, wz, 1);
+  const ax = (sx / l) * (1 - 0.6 * snow) + (wx / wl) * 0.6 * snow, az = (sz / l) * (1 - 0.6 * snow) + (wz / wl) * 0.6 * snow;
+  n[k * 3] = 127.5 + 127.5 * ax; n[k * 3 + 1] = 127.5 + 127.5 * az; n[k * 3 + 2] = 255 * snow;
+  const lit = Math.max(0.12, (sx * -0.72 + 0.6 + sz * -0.3) / l) * 1.15, o = ((N - 1 - j) * N + (N - 1 - i)) * 3;
   const col = snow > 0.5 ? [235, 240, 248] : [140, 126, 110];
   for (let c = 0; c < 3; c++) prev[o + c] = Math.min(255, col[c] * lit);
 }

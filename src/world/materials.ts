@@ -53,7 +53,7 @@ function macroNoise(): DataTexture {
 
 /** Textures exist at once with a flat colour and get their pictures when these have arrived. */
 export function loadPictures(renderer: WebGLRenderer, quality: number): { pictures: Pictures; ready: Promise<void> } {
-  const flat: Record<string, number[]> = { grass: [158, 141, 98], dirt: [146, 126, 101], scree: [141, 133, 122], rock: [131, 121, 109], gravel: [143, 136, 125], asphalt: [104, 104, 105] };
+  const flat: Record<string, number[]> = { grass: [160, 145, 111], dirt: [146, 126, 101], scree: [141, 133, 122], rock: [131, 121, 109], gravel: [143, 136, 125], asphalt: [104, 104, 105] };
   const waits: Promise<unknown>[] = [];
   const aniso = Math.min(renderer.capabilities.getMaxAnisotropy(), [2, 4, 8][quality]);
   const array = (suffix: string, size: number, srgb: boolean) => {
@@ -101,7 +101,7 @@ void take(int layer, vec2 p, vec2 dx, vec2 dy) {
   vec3 n = textureGrad(tNormal, vec3(q, float(layer)), dx, dy).rgb;
 #ifdef FINE
   // The same picture larger and turned: takes over with distance, so that no pattern shows.
-  float far = smoothstep(9.0, 45.0, vDist) * 0.7;
+  float far = smoothstep(9.0, 45.0, vDist) * (layer == 3 ? 0.35 : 0.7);
   if (far > 0.0) {
     mat2 r = mat2(0.788, 0.616, -0.616, 0.788) * 0.19;
     gColor = mix(gColor, textureGrad(tColor, vec3(r * q, float(layer)), r * dx, r * dy).rgb, far);
@@ -200,6 +200,12 @@ void ground() {
   over(4, vMixes.z, p.xz, px.xz, py.xz, c, b, h);
   // Large, slow changes of tone: drier and greener stretches, paler soil.
   c *= mix(vec3(0.80, 0.84, 0.74), vec3(1.16, 1.10, 1.02), mix(macro.g, near.g, 0.35));
+  // Low growth and bare spots, metres in size.
+  float speck = texture2D(tMacro, p.xz / 61.0 + near.gb * 0.06).b;
+  c *= mix(vec3(1.0), mix(vec3(0.62, 0.66, 0.60), vec3(1.10, 1.07, 1.02), smoothstep(0.22, 0.55, speck)), 0.25 + 0.75 * vMixes.x);
+  // Tufts too far away to be drawn one by one.
+  float tuft = texture2D(tMacro, p.zx / 14.0 + speck * 0.1).g * 0.62 + texture2D(tMacro, p.xz / 5.3).r * 0.38;
+  c *= mix(1.0, mix(0.50, 1.08, smoothstep(0.36, 0.50, tuft)), smoothstep(4.0, 30.0, vDist) * (0.15 + 0.85 * smoothstep(0.1, 0.7, vMixes.x)) * (1.0 - vMixes.z));
   float steep = smoothstep(0.86, 0.72, N.y + (near.b - 0.5) * 0.16 + (h - 0.5) * 0.08);
   if (steep > 0.01) {
     takeRock(p, N, px, py, 1.0);

@@ -252,7 +252,7 @@ export function buildRiver(ground: Ground, p: Pictures, time: { value: number })
     for (const [a, c] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (depth(x + a * S, z + c * S) > 0) wet = true;
     if (wet) b.quad(vert(i, j), vert(i, j + 1), vert(i + 1, j + 1), vert(i + 1, j));
   }
-  const m = new MeshStandardMaterial({ color: new Color().setRGB(0.10, 0.23, 0.24), roughness: 0.12, metalness: 0, transparent: true });
+  const m = new MeshStandardMaterial({ color: new Color().setRGB(0.035, 0.125, 0.135), roughness: 0.12, metalness: 0, transparent: true, envMapIntensity: 0.55 });
   m.name = 'water';
   m.onBeforeCompile = (s) => {
     s.uniforms.tMacro = { value: p.macro }; s.uniforms.time = time;
@@ -267,11 +267,11 @@ vec4 w3 = texture2D(tMacro, (q + vec2(2.0, run * 1.3)) / 47.0);
 float still = 0.25 + 0.75 * vDeep.y;
 float foam = smoothstep(0.62, 0.80, w1.b * 0.5 + w2.g * 0.35 + w3.r * 0.35) * smoothstep(1.1, 0.35, vDeep.x) * vDeep.y;
 foam = max(foam, 0.7 * smoothstep(0.16, 0.02, vDeep.x + 0.10 * (w1.r - 0.5)) * vDeep.y);
-diffuseColor.rgb = mix(vec3(0.24, 0.33, 0.29), diffuseColor.rgb, smoothstep(0.1, 1.0, vDeep.x));
+diffuseColor.rgb = mix(vec3(0.15, 0.21, 0.18), diffuseColor.rgb, smoothstep(0.1, 1.0, vDeep.x));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.80, 0.80), foam);
 diffuseColor.a = smoothstep(-0.02, 0.10, vDeep.x) * mix(0.72, 0.97, smoothstep(0.05, 0.7, vDeep.x));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.10, 0.8, foam);')
-      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(vec3((w1.r + w2.r - 1.0) * 0.16 * still, 1.0, (w1.g + w2.b - 1.0) * 0.16 * still)), 0.0)).xyz);');
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(vec3((w1.r + w2.r - 1.0) * 0.24 * still, 1.0, (w1.g + w2.b - 1.0) * 0.24 * still)), 0.0)).xyz);');
   };
   const mesh = new Mesh(b.geometry(), m);
   mesh.name = 'river'; mesh.receiveShadow = true;
