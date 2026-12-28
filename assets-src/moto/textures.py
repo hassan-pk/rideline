@@ -81,7 +81,7 @@ def parts(out):
     orm = np.stack([np.full((S, S), 1.0), rough, metal], -1) * 255
     save(np.repeat(base[..., None], 3, 2) * 255, f'{out}/parts_base.jpg', 85)
     save(orm, f'{out}/parts_orm.jpg', 85)
-    save(nrm, f'{out}/parts_normal.jpg', 68)
+    save(nrm, f'{out}/parts_normal.jpg', 62)
 
 
 def dash(out):

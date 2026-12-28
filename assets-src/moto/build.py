@@ -78,9 +78,9 @@ def materials(lod):
         'paint': material('paint', base=f'paint_base{s}.jpg', color=PAINT, rough=getattr(pictures, 'PAINT_ROUGH', 0.27), metal=getattr(pictures, 'PAINT_METAL', 0.0)),
         'parts': material('parts', base=None if lod else 'parts_base.jpg', orm=f'parts_orm{s}.jpg', normal=None if lod else 'parts_normal.jpg', normal_scale=0.6),
         'seat': material('seat', base=f'seat_base{s}.jpg', rough=0.72, normal=None if lod else 'seat_normal.jpg'),
-        'glass': material('glass', color=(0.045, 0.055, 0.06), rough=0.05, alpha=0.30, double=True),
+        'glass': material('glass', color=(0.045, 0.055, 0.06), rough=0.05, alpha=getattr(pictures, 'GLASS_ALPHA', 0.30), double=True),
         'mirror': material('mirror', color=(0.88, 0.90, 0.92), metal=1.0, rough=0.03),
-        'headlight': material('headlight', color=(0.62, 0.65, 0.68), rough=0.08, emit=(0.10, 0.105, 0.11)),
+        'headlight': material('headlight', color=(0.62, 0.65, 0.68), rough=0.08, emit=getattr(pictures, 'LAMP', (0.10, 0.105, 0.11))),
         'taillight': material('taillight', color=(0.42, 0.012, 0.010), rough=0.16, emit=(0.10, 0.002, 0.002)),
         'indicator_l': material('indicator_l', color=(0.75, 0.22, 0.02), rough=0.16),
         'indicator_r': material('indicator_r', color=(0.75, 0.22, 0.02), rough=0.16),
@@ -193,7 +193,7 @@ def mesh_object(name, items, axes, origin, mat, parent):
     return ob
 
 
-LOD_BUDGET = 5800
+LOD_BUDGET = 5600
 
 
 def shrink(ratio):
