@@ -19,7 +19,7 @@ export class Cameras {
       c.position.copy(at); // Engine through the seat, wind at the helmet, and metal that rattles over the asphalt.
       const buzz = m.engineOn ? 0.0004 + 0.0011 * (m.rpm / m.spec.redline) ** 2 : 0, wind = 0.0028 * Math.min(1.6, (v / 33) ** 2), rattle = m.touch * 0.0022;
       c.position.y += Math.sin(time * 47) * buzz + (Math.sin(time * 17.3) * 0.5 + Math.sin(time * 29.9 + 2) * 0.3 + Math.sin(time * 41 + 1) * 0.2) * wind + Math.sin(time * 118) * rattle; c.position.x += Math.sin(time * 61) * buzz * 0.6 + (Math.sin(time * 13.7 + 4) * 0.6 + Math.sin(time * 33.1) * 0.4) * wind;
-      const h = m.heading + this.look, p = this.pitch - 0.075; fwd.set(Math.sin(h) * Math.cos(p), Math.sin(p), Math.cos(h) * Math.cos(p)); to.copy(c.position).add(fwd); c.up.copy(UP).applyQuaternion(q.setFromAxisAngle(fwd, this.roll)); c.lookAt(to); this.lens(portrait ? 84 : 70 + fast * 8, dt); c.near = 0.06; this.fresh = false; return;
+      const h = m.heading + this.look, p = this.pitch - 0.17; fwd.set(Math.sin(h) * Math.cos(p), Math.sin(p), Math.cos(h) * Math.cos(p)); to.copy(c.position).add(fwd); c.up.copy(UP).applyQuaternion(q.setFromAxisAngle(fwd, this.roll)); c.lookAt(to); this.lens(portrait ? 84 : 70 + fast * 8, dt); c.near = 0.06; this.fresh = false; return;
     }
     // It follows the course, not the nose: in a slide one sees the bike go sideways.
     let turn = MathUtils.euclideanModulo(m.course - this.yaw + Math.PI, 2 * Math.PI) - Math.PI; this.yaw += turn * (1 - Math.exp(-dt * (2.6 + fast * 3.4)));
