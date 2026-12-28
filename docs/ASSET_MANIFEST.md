@@ -1,0 +1,35 @@
+# Where the assets come from
+
+## Sound: `public/audio/`
+Recordings only. Every one is **CC0 1.0** (https://creativecommons.org/publicdomain/zero/1.0/): commercial use allowed, no credit needed; given here with thanks. Read at the source on 2026-12-28.
+- **Freesound clips**, taken from FSD50K (https://huggingface.co/datasets/Fhrozen/FSD50k, metadata from https://zenodo.org/records/4060432). The licence was read clip by clip in FSD50K's metadata (`dev/eval_clips_info_FSD50K.json`); the Freesound pages themselves were not opened.
+- **SSE**: "SSE Library" on archive.org, sound effects of the USC Cinema / Sunset Editorial Collection. The licence stands on the page of each collection: https://archive.org/details/SSE_Library_VEHICLES, `..._METAL`, `..._WIND`, `..._WATER`. Single recordists are not named.
+- The names of the recordings are those of their authors and are kept only as the proof of origin; the game does not use them.
+- `tools/audio/fetch.py` downloads the recordings, `tools/audio/build.py` makes every file again (exact seconds, filters, revs stand there), `measure.py` checks them.
+
+All: made mono, 44.1 kHz, rumble filtered out, brought to one loudness, mp3.
+
+| File | Recording | Author | Source | What was done |
+|---|---|---|---|---|
+| `engine_1000` | VtwinMotorcyclePullUp-Away.wav | CussinSailor | https://freesound.org/people/CussinSailor/sounds/420464/ | 9.6 to 14.45 s, idle; made even, looped, tone |
+| `engine_off_2150`, `engine_off_3200` | the same | CussinSailor | the same | 18.55 to 20.0 s and 5.55 to 6.3 s, closing throttle; made even, put together from pieces of whole cycles, tone |
+| `engine_1450`, `engine_2150` | VEHMoto_Harley Davidson motorcycle start and away | USC / Sunset Editorial | SSE VEHICLES/MOTORCYCLE | 111.6 to 115.9 s and 105.2 to 108.4 s; made even, neighbouring cycles mixed against wind noise, looped, tone |
+| `engine_start` | the same | USC / Sunset Editorial | the same | 2.12 to 4.9 s, faded out |
+| `engine_3200`, `engine_4300`, `engine_5300`, `engine_off_4700` | VEHMoto_Motorcycle start and ride away; comes back; | USC / Sunset Editorial | SSE VEHICLES/MOTORCYCLE | 11.6 to 13.5, 34.5 to 35.9, 36.2 to 37.55, 37.7 to 38.6 s; made even, pieces of whole cycles, tone |
+| `engine_stop` | Motorcycle Kickstart and Rev | bone666138 | https://freesound.org/people/bone666138/sounds/202809/ | 12.62 to 13.85 s, slowed to 78 % |
+| `gear_clunk` | VEHMisc_Car gear shift lever | USC / Sunset Editorial | SSE VEHICLES/MISC | 5.42 to 5.72 s, slowed to 80 % |
+| `chassis_clunk` | VEHMoto_Motorcycle in slow and stop | USC / Sunset Editorial | SSE VEHICLES/MOTORCYCLE | 15.43 to 15.62 s, slowed to 80 % |
+| `pop_1`, `pop_2`, `pop_3` | S012_Engine_Backfire_Mono.wav | Pól | https://freesound.org/s/385935/ | one bang, slowed, dulled, `pop_3` twice in a row |
+| `tyre_asphalt` | VEHInt_Steady car driving; Could be interior or | USC / Sunset Editorial | SSE VEHICLES/INTERIOR | 34 to 44 s, looped |
+| `tyre_gravel` | gravel drive.wav | cognito perceptu | https://freesound.org/s/97605/ | 18.5 to 28.5 s, looped |
+| `tyre_wet` | Cars driving on a wet road (2).MP3 | macdaddyno1 | https://freesound.org/people/macdaddyno1/sounds/396489/ | 1.5 to 13.5 s above 700 Hz, looped |
+| `tyre_skid` | VEHSkid_Big optical car skids | USC / Sunset Editorial | SSE VEHICLES/SKID | 11.6 to 15.0 s, looped |
+| `slide_road` | METLMvmt_Car skids on its belly on cement; foley | USC / Sunset Editorial | SSE METAL/MOVEMENT | 3.1 to 6.15 s, looped |
+| `wind_speed` | WIND_Jim Cook's wind; bluster; prairie wind | USC / Sunset Editorial | SSE WIND/GENERAL | 7 to 21 s, looped |
+| `amb_mountain` | the same; birds: low winds.wav; Windy Canyon.wav | USC / Sunset Editorial; sherandu; ciccarelli | SSE WIND/GENERAL; https://freesound.org/people/sherandu/sounds/244296/ ; https://freesound.org/people/ciccarelli/sounds/135447/ | 36 to 70 s; four bird calls above 3 kHz laid over it; looped |
+| `amb_stream` | WATRFlow_Mountain stream gurgling and splashing | USC / Sunset Editorial | SSE WATER/FLOW | 1 to 29 s, looped |
+| `crash_1` | METLCrsh_Two cars crash foley; good metallic bump | USC / Sunset Editorial | SSE METAL/CRASH & DEBRIS | 0.04 to 2.0 s |
+| `crash_2` | METLImpt_Car crash sweetener; sideswiping fender + METLImpt_Man falling on car hood; foley | USC / Sunset Editorial | SSE METAL/IMPACT | 1.15 to 2.26 s over 4.75 to 5.4 s |
+| `crash_3` | METLImpt_Man falling on car hood; foley | USC / Sunset Editorial | SSE METAL/IMPACT | 7.7 to 8.7 s, slowed to 85 % |
+| `click_1` | Click | michorvath | https://freesound.org/people/michorvath/sounds/414763/ | 0.155 to 0.24 s |
+| `click_2` | Camera Button_Depress_Near_mono.wav | _stubb | https://freesound.org/people/_stubb/sounds/406618/ | 0.183 to 0.26 s |
