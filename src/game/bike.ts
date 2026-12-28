@@ -16,6 +16,12 @@ export class BikeView {
     const screen = find('dash_screen'); if (screen) { const c = document.createElement('canvas'); c.width = 512; c.height = 288; this.dash = c.getContext('2d')!; this.dashTex = new CanvasTexture(c); this.dashTex.colorSpace = SRGBColorSpace; this.dashTex.flipY = false; screen.color.set('#000'); screen.map = null; screen.emissive.set('#fff'); screen.emissiveMap = this.dashTex; screen.emissiveIntensity = 1; screen.roughness = 0.25; screen.needsUpdate = true; }
     model.traverse(o => { if ((o as Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   }
+  /** The simple model throws the shadow: from above nobody sees the difference, and it has a tenth of the triangles. */
+  shadowFrom(simple: Object3D) {
+    const cast: Mesh[] = []; simple.traverse(o => { if ((o as Mesh).isMesh && /_(parts|paint|seat)$/.test(o.name) && this.parts.has(o.parent!.name)) cast.push(o as Mesh); }); if (cast.length < 6) return;
+    this.body.traverse(o => { o.castShadow = false; }); const unseen = new MeshStandardMaterial({ colorWrite: false, depthWrite: false });
+    for (const o of cast) { const to = this.part(o.parent!.name); o.material = unseen; o.castShadow = true; o.receiveShadow = false; to.add(o); }
+  }
   part(n: string) { return this.parts.get(n)!; }
   /** `dark`: 0 day .. 1 night. */
   update(m: Moto, x: number, y: number, z: number, now: number, dark = 0) {

@@ -24,9 +24,10 @@ function fit() { renderer.setPixelRatio(sharp()); renderer.setSize(innerWidth, i
 addEventListener('resize', fit); fit();
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); let parts = 0; const got = <T>(x: T) => { progress(15 + ++parts * 25); return x; };
-const [bikeFile, riderFile, world] = await Promise.all([loader.loadAsync('models/bike.glb').then(got), loader.loadAsync('models/rider.glb').then(got), Promise.resolve().then(() => createWorld(scene, renderer, settings.quality as 0 | 1 | 2)).then(got)]);
+const [bikeFile, riderFile, world] = await Promise.all([loader.loadAsync('models/bike.glb').then(got), loader.loadAsync(settings.quality ? 'models/rider.glb' : 'models/rider_lod.glb').then(got), Promise.resolve().then(() => createWorld(scene, renderer, settings.quality as 0 | 1 | 2)).then(got)]);
 const moto = new Moto(CRUISER, world.ground), bike = new BikeView(bikeFile.scene), rider = new Rider(riderFile.scene), collide = new Collide(world.obstacles), cameras = new Cameras(camera, world.ground);
 scene.add(bike.root, rider.root); riderFile.scene.traverse(o => { if ((o as { isMesh?: boolean }).isMesh) o.castShadow = true; });
+/* Comes a moment later; until then the full model throws its own shadow. */ loader.loadAsync('models/bike_lod.glb').then(f => bike.shadowFrom(f.scene)).catch(() => { /* Then it stays so. */ });
 const seat = { seat: bike.part('seat'), gripL: bike.part('grip_l'), gripR: bike.part('grip_r'), pegL: bike.part('peg_l'), pegR: bike.part('peg_r'), ground: 0 };
 const s0 = world.road.start; moto.place(s0.x, s0.z, s0.heading);
 
@@ -74,7 +75,7 @@ function draw(ahead: number, dt: number, now: number) {
   audio.update({ rpm: m.rpm, throttle: m.throttle, load: m.throttle > 0.05 ? m.throttle : -Math.min(1, m.rpm / m.spec.redline), speed: Math.abs(m.speed), surface: m.under.r.surface, slip: fall ? 0 : m.slip, airborne: m.airborne, sliding: fall ? Math.min(1, fall.sliding / 12) : 0, firstPerson: cameras.first && !fall, engineOn: started && !fall }, dt);
   [m.x, m.y, m.z, m.course, m.lean, m.pitch] = keep; renderer.render(scene, camera);
 }
-apply(); ui.menu(true); progress(100); draw(0, 0, performance.now()); requestAnimationFrame(t => { last = t; frame(t); }); document.getElementById('load')!.classList.add('gone'); setTimeout(() => document.getElementById('load')!.remove(), 700);
+await Promise.race([world.ready, new Promise(r => setTimeout(r, 8000))]); apply(); ui.menu(true); progress(100); draw(0, 0, performance.now()); requestAnimationFrame(t => { last = t; frame(t); }); document.getElementById('load')!.classList.add('gone'); setTimeout(() => document.getElementById('load')!.remove(), 700);
 void audio.load(); void import('./physics/fall.ts').then(async f => { await f.loadFall(); falls = f; }).catch(() => { /* Then a fall is only a dark moment. */ });
 /** For the automatic checks: a look and a hand. */
 (window as unknown as { ride: unknown }).ride = { moto, input, cameras, renderer, world, camera, rider, bike, scene, go, reset, settings, look, /** Checks may run the time themselves. */ hand(yes: boolean) { byHand = yes; }, tick: (dt: number) => tick(dt, performance.now()), get mode() { return mode; }, get fall() { return fall; } };
