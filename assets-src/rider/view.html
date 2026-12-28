@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { Poser, POSES, GRIP, PEG } from './pose.mjs';
+const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = .62; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
+document.body.append(r.domElement);
+const scene = new T.Scene(), sun = new T.Vector3(.55, .62, -.55).normalize();
+const sky = new Sky(); sky.scale.setScalar(1000); const u = sky.material.uniforms; u.turbidity.value = 3; u.rayleigh.value = 1.2; u.mieCoefficient.value = .003; u.mieDirectionalG.value = .7; u.sunPosition.value.copy(sun);
+const pm = new T.PMREMGenerator(r), es = new T.Scene(); es.add(sky);
+const eg = new T.Mesh(new T.CircleGeometry(400, 32), new T.MeshBasicMaterial({ color: 0x55503f })); eg.rotation.x = -Math.PI / 2; eg.position.y = -2; es.add(eg);
+scene.environment = pm.fromScene(es, 0, .1, 2000).texture; scene.environmentIntensity = .75;
+scene.background = new T.Color(0x9fb0bd); scene.fog = new T.Fog(0x9fb0bd, 15, 60);
+const key = new T.DirectionalLight(0xffe9cc, 3.4); key.position.copy(sun).multiplyScalar(6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -1.7, right: 1.7, top: 2, bottom: -1.7, near: .5, far: 14 }); key.shadow.bias = -.0004; key.shadow.normalBias = .012; scene.add(key, key.target); key.target.position.set(0, .8, 0);
+const gr = new T.Mesh(new T.CircleGeometry(60, 48), new T.MeshStandardMaterial({ color: 0x5b5a55, roughness: .95 })); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; scene.add(gr);
+// a stand-in for the bike: only what the rider touches
+const bike = new T.Group(); scene.add(bike);
+const bm = new T.MeshStandardMaterial({ color: 0x3d4347, roughness: .5 }), dk = new T.MeshStandardMaterial({ color: 0x17181a, roughness: .7 });
+const rod = (a, b, q, m = dk) => { const l = a.distanceTo(b), o = new T.Mesh(new T.CylinderGeometry(q, q, l, 20), m); o.position.copy(a).lerp(b, .5); o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().sub(a).normalize()); o.castShadow = o.receiveShadow = true; bike.add(o); };
+const V = (x, y, z) => new T.Vector3(x, y, z);
+const blob = (x, y, z, a, b, c, m) => { const o = new T.Mesh(new T.SphereGeometry(1, 32, 20), m); o.position.set(x, y, z); o.scale.set(a, b, c); o.castShadow = o.receiveShadow = true; bike.add(o); };
+for (const s of [1, -1]) { rod(V(s * .29, 1.12, .92), V(s * .43, 1.12, .92), .017); rod(V(s * .29, 1.12, .92), V(s * .1, 1.09, 1.0), .013); rod(V(s * .10, .345, .41), V(s * .22, .345, .41), .012); }
+rod(V(-.1, 1.09, 1.0), V(.1, 1.09, 1.0), .013); blob(0, .80, .10, .13, .075, .42, dk); blob(0, .90, .78, .15, .15, .27, bm); blob(0, .52, .45, .11, .22, .30, dk);
+for (const [z, y] of [[0, .32], [1.53, .335]]) { const o = new T.Mesh(new T.TorusGeometry(.265, .062, 14, 48), dk); o.rotation.y = Math.PI / 2; o.position.set(0, y, z); o.castShadow = true; bike.add(o); }
+const cam = new T.PerspectiveCamera(35, 1, .02, 200);
+const rig = new T.Group(); scene.add(rig);
+let poser, model;
+window.load = async (url) => { if (model) model.removeFromParent(); const g = await new GLTFLoader().loadAsync(url); model = g.scene; rig.rotation.set(0, 0, 0); rig.add(model); model.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; if (o.material.map) o.material.map.anisotropy = o.material.normalMap.anisotropy = 8; } }); poser = new Poser(model); };
+window.shot = ({ pose, from, at, fov = 35, w = 640, h = 640, lean = 0, bikeOn = true, clay = false, hide = false, light }) => {
+  rig.rotation.z = 0; rig.updateMatrixWorld(true); const info = POSES[pose](poser);
+  rig.rotation.z = bike.rotation.z = -lean * Math.PI / 180; bike.visible = bikeOn && pose !== 'tpose' && pose !== 'walk';
+  if (light) { key.position.set(...light).normalize().multiplyScalar(6); } else key.position.copy(sun).multiplyScalar(6);
+  model.traverse((o) => { if (o.isMesh) { o.userData.m ??= o.material; o.material = clay ? new T.MeshStandardMaterial({ color: 0xa09a90, roughness: .7, normalMap: o.userData.m.normalMap }) : o.userData.m; } });
+  for (const o of parts('helmet', 'visor')) o.visible = !hide;
+  r.setSize(w, h); cam.aspect = w / h; cam.fov = fov; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0);
+  const f = V(...from), a = V(...at); if (from[3] === 'eye') { cam.up.applyQuaternion(rig.quaternion); f.applyQuaternion(rig.quaternion); a.applyQuaternion(rig.quaternion); }
+  cam.position.copy(f); cam.lookAt(a); r.render(scene, cam); return info;
+};
+const parts = (...n) => { const l = []; model.traverse((o) => { if (o.isMesh && n.includes((o.userData.m ?? o.material).name)) l.push(o); }); return l; };
+window.ready = true;
+</script>
