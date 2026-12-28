@@ -1,0 +1,21 @@
+// What makes one motorcycle different from another. Numbers in SI units; the reasons are in docs/MOTORCYCLE_PHYSICS.md.
+export interface BikeSpec {
+  name: string; /** Bike and rider together, kg. */ mass: number; wheelbase: number;
+  /** Centre of gravity: ahead of the rear axle, above the road. */ cgX: number; cgY: number;
+  wheelR: number; /** Turning resistance about the cross axis, kg m2. */ pitchInertia: number;
+  /** Newton metres over revs, straight lines between the points. */ torque: readonly (readonly [number, number])[];
+  idle: number; redline: number; /** Engine turns for one turn of the rear wheel. */ gears: readonly number[];
+  /** Newton metres that the closed throttle takes, at the red line. */ engineBrake: number; shiftTime: number;
+  /** Greatest braking forces at the tyres, N. */ frontBrake: number; rearBrake: number;
+  springF: number; springR: number; dampF: number; dampR: number; travelF: number; travelR: number;
+  /** Tyre grip on dry asphalt; other surfaces are a share of it. */ grip: number; /** cd times area. */ drag: number;
+  /** How far the rider lets it lean by himself, rad, and how quickly it falls into a bend. */ maxLean: number; agility: number;
+  /** Greatest turn of the front wheel, rad. */ lock: number;
+}
+export const ADVENTURE: BikeSpec = {
+  name: 'Ridgeline 700', mass: 300, wheelbase: 1.53, cgX: 0.74, cgY: 0.66, wheelR: 0.32, pitchInertia: 95,
+  torque: [[800, 34], [2000, 48], [3500, 60], [5000, 66], [6500, 69], [7500, 66], [8500, 58], [9200, 44], [9600, 0]],
+  idle: 1300, redline: 9000, gears: [16.6, 11.4, 8.7, 7.1, 6.05, 5.35], engineBrake: 17, shiftTime: 0.16,
+  frontBrake: 2480, rearBrake: 1150, springF: 25000, springR: 29000, dampF: 1900, dampR: 2150, travelF: 0.19, travelR: 0.19,
+  grip: 1.08, drag: 0.62, maxLean: 0.77, agility: 1, lock: 0.62,
+};
