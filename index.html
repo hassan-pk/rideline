@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><title>Rideline: Beyond the Roads</title><meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#1c2529">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#1c2529;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:"Barlow Condensed",sans-serif;color:#f3ead9}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+#load{position:fixed;inset:0;z-index:9;background:#1c2529;display:grid;place-content:center;justify-items:center;gap:18px;transition:opacity .6s}#load.gone{opacity:0;pointer-events:none}#load svg{width:min(70vw,460px)}#load i{width:220px;height:4px;background:#ffffff1c;overflow:hidden}#load i b{display:block;height:100%;width:0;background:#f0a63c;transition:width .3s}
+</style>
+</head>
+<body><canvas id="view"></canvas><div id="ui"></div>
+<div id="load"><svg viewBox="0 0 460 120"><path d="M6 104 L92 38 L128 66 L196 10 L286 86 L322 58 L380 104" fill="none" stroke="#5d6f76" stroke-width="3"/><path d="M6 112 C120 112 150 96 214 96 S300 112 454 108" fill="none" stroke="#f0a63c" stroke-width="5"/><text x="230" y="82" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="600" font-size="60" letter-spacing="10" fill="#f3ead9" stroke="#1c2529" stroke-width="10" paint-order="stroke">RIDELINE</text></svg><i><b></b></i></div>
+<script type="module" src="/src/main.ts"></script></body></html>

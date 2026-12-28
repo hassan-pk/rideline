@@ -1,0 +1,1 @@
+export interface Obstacle { kind: 'capsule' | 'box'; x: number; y: number; z: number; r?: number; h?: number; hx?: number; hy?: number; hz?: number; yaw?: number; what: 'tree' | 'rock' | 'rail' | 'post' | 'wall' }

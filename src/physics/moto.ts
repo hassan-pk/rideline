@@ -28,7 +28,7 @@ export class Moto {
   /** Along the course, m/s. */ speed = 0; /** To the left, rad. */ lean = 0; leanRate = 0; /** Handlebar, to the left, rad. */ steer = 0;
   /** Of the path, 1/m. */ bend = 0;
   gear = 1; rpm = 0; throttle = 0; frontBrake = 0; rearBrake = 0; engineOn = true; auto = true; private shift = 0; private sinceShift = 9; private held = 0;
-  /** Suspension: how far each spring is pressed, m. */ pressF = 0; pressR = 0; private pressVF = 0; private pressVR = 0;
+  /** Suspension: how far each spring is pressed, m. */ pressF = 0; pressR = 0; /** Road under each wheel one step ago: between two steps it rises smoothly, not in stairs. */ private oldF = 0; private oldR = 0;
   loadF = 0; loadR = 0; spinF = 0; spinR = 0; turnF = 0; turnR = 0;
   /** 0..1 and more: how much of each tyre's grip is used. */ usedF = 0; usedR = 0; /** Something slides. */ slipF = 0; slipR = 0;
   /** Assistance: no locked front wheel, no spinning rear wheel. */ abs = true; traction = true;
@@ -48,7 +48,7 @@ export class Moto {
   place(x: number, z: number, heading: number) {
     this.x = x; this.z = z; this.course = heading; this.slide = this.speed = this.lean = this.leanRate = this.steer = this.bend = this.vy = this.pitchRate = this.throttle = this.accel = 0;
     this.gear = 1; this.rpm = this.spec.idle; this.crashed = null; this.loss = this.air = this.held = this.shift = 0; this.spinF = this.spinR = this.slipF = this.slipR = 0;
-    this.feel(); const { f, r } = this.under, L = this.spec.wheelbase, b = this.spec.cgX; this.pitch = Math.atan2(f.y - r.y, L); this.y = r.y + (f.y - r.y) * b / L; this.pressF = this.sagF; this.pressR = this.sagR; this.pressVF = this.pressVR = 0;
+    this.feel(); const { f, r } = this.under, L = this.spec.wheelbase, b = this.spec.cgX; this.pitch = Math.atan2(f.y - r.y, L); this.y = r.y + (f.y - r.y) * b / L; this.pressF = this.sagF; this.pressR = this.sagR; this.oldF = f.y; this.oldR = r.y;
   }
   /** What is under both wheels and under the middle. */
   private feel() {
@@ -129,24 +129,24 @@ export class Moto {
     this.course += this.speed * this.bend * held * dt; this.x += Math.sin(this.course) * this.speed * dt; this.z += Math.cos(this.course) * this.speed * dt;
 
     // ---- Up and down: a beam on two springs, in two finer steps, so that a hard stop stays calm.
-    for (let i = 0; i < 2; i++) this.springs(dt / 2, rear - brakeF);
+    for (let i = 1; i <= 2; i++) this.springs(dt / 2, rear - brakeF, i / 2); this.oldF = f.y; this.oldR = r.y;
     const wheels = this.speed / S.wheelR; this.spinF += (((this.slipF === 1 && brakeF > 0) ? 0 : wheels) - this.spinF) * Math.min(1, dt * 30); this.spinR += ((pulled && this.slipR === 1 ? 0 : this.slipR === 1 && rear > 0 ? this.rpm / ratio * Math.PI / 30 : wheels) - this.spinR) * Math.min(1, dt * 30);
     this.turnF = (this.turnF + this.spinF * dt) % (2 * Math.PI); this.turnR = (this.turnR + this.spinR * dt) % (2 * Math.PI);
   }
 
-  private springs(dt: number, along: number) {
-    const S = this.spec, { f, r } = this.under, b = S.cgX, a = S.wheelbase - b, sp = Math.sin(this.pitch), one = (ground: number, body: number, sag: number, old: number, k: number, c: number, travel: number) => {
-      const press = clamp(ground - body + sag, -0.02, travel + 0.05), rate = (press - old) / dt; if (press <= 0) return [press, 0, rate];
+  private springs(dt: number, along: number, part: number) {
+    const S = this.spec, { f, r } = this.under, roadF = this.oldF + (f.y - this.oldF) * part, roadR = this.oldR + (r.y - this.oldR) * part, b = S.cgX, a = S.wheelbase - b, sp = Math.sin(this.pitch), one = (ground: number, body: number, sag: number, old: number, k: number, c: number, travel: number) => {
+      const press = clamp(ground - body + sag, -0.02, travel + 0.05), rate = (press - old) / dt; if (press <= 0) return [press, 0];
       // Compression is damped less than rebound, as in every fork; near the end of the travel the rubber stop comes in.
-      const stop = press > travel ? (press - travel) * k * 12 : 0; return [press, Math.max(0, k * press + stop + clamp(rate, -3, 3) * c * (rate > 0 ? 0.75 : 1.25)), rate];
+      const stop = press > travel ? (press - travel) * k * 12 : 0; return [press, Math.max(0, k * press + stop + clamp(rate, -3, 3) * c * (rate > 0 ? 0.75 : 1.25))];
     };
-    const [pf, nf, rf] = one(f.y, this.y + sp * a, this.sagF, this.pressF, S.springF, S.dampF, S.travelF), [pr, nr, rr] = one(r.y, this.y - sp * b, this.sagR, this.pressR, S.springR, S.dampR, S.travelR);
-    this.pressF = pf; this.pressR = pr; this.pressVF = rf; this.pressVR = rr; this.loadF = nf; this.loadR = nr;
+    const [pf, nf] = one(roadF, this.y + sp * a, this.sagF, this.pressF, S.springF, S.dampF, S.travelF), [pr, nr] = one(roadR, this.y - sp * b, this.sagR, this.pressR, S.springR, S.dampR, S.travelR);
+    this.pressF = pf; this.pressR = pr; this.loadF = nf; this.loadR = nr;
     const flying = nf + nr < 1; if (flying) this.air += dt; else { if (this.air > 0.18) { this.landed = Math.max(this.landed, -this.vy); if (-this.vy > 9.5 || Math.abs(this.lean) > 0.7) this.crashed = 'landing'; } this.air = 0; }
     this.vy += ((nf + nr) / S.mass - G) * dt; this.y += this.vy * dt;
     this.pitchRate += ((nf * a - nr * b + (flying ? 0 : along * S.cgY)) / S.pitchInertia - this.pitchRate * (flying ? 1.2 : 0.4)) * dt; this.pitch += this.pitchRate * dt;
     // Never through the road, whatever happened.
-    const low = Math.max(f.y - (this.y + sp * a), r.y - (this.y - sp * b)) - 0.22; if (low > 0) { this.y += low; if (this.vy < 0) this.vy *= 0.3; }
+    const low = Math.max(roadF - (this.y + sp * a), roadR - (this.y - sp * b)) - 0.22; if (low > 0) { this.y += low; if (this.vy < 0) this.vy *= 0.3; }
   }
 
   private gears(c: Controls, wheelRpm: number) {
