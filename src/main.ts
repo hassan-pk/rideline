@@ -6,9 +6,9 @@ import { BikeView } from './game/bike.ts';
 import { Cameras } from './game/cameras.ts';
 import { Input } from './game/input.ts';
 import { Rider } from './game/rider.ts';
-import { CHOPPER } from './physics/bikes.ts';
+import { CRUISER } from './physics/bikes.ts';
 import { Collide } from './physics/collide.ts';
-import { Fall, loadFall } from './physics/fall.ts';
+import type { Fall } from './physics/fall.ts';
 import { Moto, STEP } from './physics/moto.ts';
 import { RideAudio } from './audio/audio.ts';
 import { Ui, type Settings } from './ui/ui.ts';
@@ -25,11 +25,13 @@ addEventListener('resize', fit); fit();
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); let parts = 0; const got = <T>(x: T) => { progress(15 + ++parts * 25); return x; };
 const [bikeFile, riderFile, world] = await Promise.all([loader.loadAsync('models/bike.glb').then(got), loader.loadAsync('models/rider.glb').then(got), Promise.resolve().then(() => createWorld(scene, renderer, settings.quality as 0 | 1 | 2)).then(got)]);
-const moto = new Moto(CHOPPER, world.ground), bike = new BikeView(bikeFile.scene), rider = new Rider(riderFile.scene), collide = new Collide(world.obstacles), cameras = new Cameras(camera, world.ground);
+const moto = new Moto(CRUISER, world.ground), bike = new BikeView(bikeFile.scene), rider = new Rider(riderFile.scene), collide = new Collide(world.obstacles), cameras = new Cameras(camera, world.ground);
 scene.add(bike.root, rider.root); riderFile.scene.traverse(o => { if ((o as { isMesh?: boolean }).isMesh) o.castShadow = true; });
 const seat = { seat: bike.part('seat'), gripL: bike.part('grip_l'), gripR: bike.part('grip_r'), pegL: bike.part('peg_l'), pegR: bike.part('peg_r'), ground: 0 };
 const s0 = world.road.start; moto.place(s0.x, s0.z, s0.heading);
 
+/** Rapier is large and only needed for a fall: it comes when the game can already be played. */
+let falls: typeof import('./physics/fall.ts') | null = null;
 let mode: 'menu' | 'ride' | 'fall' = 'menu', fall: Fall | null = null, last = 0, left = 0, time = 0, away = false, saidOff = 0;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* Then not. */ } };
 const apply = () => { moto.auto = settings.gears === 'auto'; input.sensitivity = settings.steer; audio.mute(!settings.sound); };
@@ -46,11 +48,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 function step() {
   input.gears(); moto.step(input.controls); collide.step(moto); if (moto.shifted) audio.shift(); if (moto.landed > 2.5) audio.clunk(Math.min(1, moto.landed / 7)); if (collide.graze > 1) audio.clunk(Math.min(1, collide.graze / 5));
 }
-function frame(now: number) {
-  requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; if (document.hidden) return; const live = mode !== 'menu'; if (live) time += dt;
+let byHand = false;
+function frame(now: number) { requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; if (!document.hidden && !byHand) tick(dt, now); }
+function tick(dt: number, now: number) {
+  const live = mode !== 'menu'; if (live) time += dt;
   input.locked = mode !== 'ride'; input.update(dt, Math.abs(moto.speed));
   if (mode === 'ride') { left += dt; while (left >= STEP && !moto.crashed) { left -= STEP; step(); }
-    if (moto.crashed) { mode = 'fall'; left = 0; audio.crash(Math.min(1, Math.abs(moto.speed) / 25)); draw(0, dt, now); fall = new Fall(moto, bike.root, bike.body, rider, world.ground, world.obstacles); ui.say('Ouch. Back on the road in a moment.', 2.6); } }
+    if (moto.crashed) { mode = 'fall'; left = 0; audio.crash(Math.min(1, Math.abs(moto.speed) / 25)); draw(0, dt, now); if (falls) fall = new falls.Fall(moto, bike.root, bike.body, rider, world.ground, world.obstacles); ui.say('Ouch. Back on the road in a moment.', 2.6); } }
+  if (mode === 'fall' && !fall && !away) { away = true; ui.dark(true); setTimeout(() => { reset(); away = false; ui.dark(false); }, 700); }
   if (mode === 'fall' && fall) { const done = fall.update(dt); if (fall.blow > 3) { audio.crash(Math.min(1, fall.blow / 14)); fall.blow = 0; } if (done && !away) { away = true; ui.dark(true); setTimeout(() => { const p = fall!.place; reset(p.x, p.z); away = false; ui.dark(false); }, 320); } }
   draw(mode === 'ride' ? left : 0, live ? dt : 0, now);
 }
@@ -64,12 +69,12 @@ function draw(ahead: number, dt: number, now: number) {
     rider.update(bike.body, seat, { lean: m.lean, surge: Math.max(-1, Math.min(1, m.accel / 7)), steer: m.steer, look: Math.max(-0.9, Math.min(0.9, Math.atan(m.bend * Math.min(30, 6 + m.speed)) * 1.2)), stand: m.airborne ? 1 : m.speed > 4 && (m.under.r.surface === 'gravel' || m.under.r.surface === 'dirt' || m.under.r.surface === 'grass') ? 0.55 : 0, footDown: m.speed < 1.2 && mode !== 'menu' || m.speed < 0.3 ? 1 : 0, back: m.spec.back, knees: m.spec.knees, elbows: m.spec.elbows, speed: m.speed, time, headless: cameras.first && !fall }, dt || 1e-4);
   }
   const first = cameras.first; if (fall) cameras.first = false; cameras.update(m, fx, fy, fz, bike.part('eye'), rider.bones.get('head')!, dt || 1e-4, time); cameras.first = first;
-  world.update(camera, dt, fx, fy, fz); ui.update(m, now); const off = m.under.r.surface;
+  world.update(camera, dt, { x: fx, y: fy, z: fz }); ui.update(m, now); const off = m.under.r.surface;
   if (mode === 'ride' && (off === 'grass' || off === 'rock') && m.speed > 6 && now - saidOff > 25000) { saidOff = now; ui.say('Soft ground: be gentle with the bar', 2.5); }
   audio.update({ rpm: m.rpm, throttle: m.throttle, load: m.throttle > 0.05 ? m.throttle : -Math.min(1, m.rpm / m.spec.redline), speed: Math.abs(m.speed), surface: m.under.r.surface, slip: fall ? 0 : m.slip, airborne: m.airborne, sliding: fall ? Math.min(1, fall.sliding / 12) : 0, firstPerson: cameras.first && !fall, engineOn: started && !fall }, dt);
   [m.x, m.y, m.z, m.course, m.lean, m.pitch] = keep; renderer.render(scene, camera);
 }
 apply(); ui.menu(true); progress(100); draw(0, 0, performance.now()); requestAnimationFrame(t => { last = t; frame(t); }); document.getElementById('load')!.classList.add('gone'); setTimeout(() => document.getElementById('load')!.remove(), 700);
-void audio.load(); void loadFall();
+void audio.load(); void import('./physics/fall.ts').then(async f => { await f.loadFall(); falls = f; }).catch(() => { /* Then a fall is only a dark moment. */ });
 /** For the automatic checks: a look and a hand. */
-(window as unknown as { ride: unknown }).ride = { moto, input, cameras, renderer, world, camera, rider, bike, go, reset, settings, get mode() { return mode; }, get fall() { return fall; } };
+(window as unknown as { ride: unknown }).ride = { moto, input, cameras, renderer, world, camera, rider, bike, scene, go, reset, settings, look, /** Checks may run the time themselves. */ hand(yes: boolean) { byHand = yes; }, tick: (dt: number) => tick(dt, performance.now()), get mode() { return mode; }, get fall() { return fall; } };

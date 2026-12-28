@@ -5,7 +5,7 @@ import { createGround } from '../src/world/ground.ts';
 import { createObstacles } from '../src/world/obstacles.ts';
 import { road } from '../src/world/road.ts';
 import { Collide } from '../src/physics/collide.ts';
-import { ADVENTURE, CHOPPER, type BikeSpec } from '../src/physics/bikes.ts';
+import { ADVENTURE, CHOPPER, CRUISER, type BikeSpec } from '../src/physics/bikes.ts';
 import { Moto, NO_HANDS, STEP, G } from '../src/physics/moto.ts';
 const ground = createGround(), obstacles = createObstacles(ground);
 /** Looks ahead, brakes for the tightest bend it sees, steers at a point on its lane. `brave`: share of the lean it uses. */
@@ -22,3 +22,4 @@ export function lap(spec: BikeSpec, brave: number, metres = road.length) {
 }
 test('the chopper rides the loop: calm and brisk', () => { for (const b of [0.55, 0.85]) { const r = lap(CHOPPER, b); console.log('chopper', b, JSON.stringify(r)); assert.equal(r.crashed, null); assert.ok(r.done >= road.length - 5 && r.off < 2 && r.graze === 0, JSON.stringify(r)); } });
 test('the adventure bike is quicker through the bends', () => { const a = lap(ADVENTURE, 0.85), c = lap(CHOPPER, 0.85); console.log('adventure', JSON.stringify(a)); assert.equal(a.crashed, null); assert.ok(a.time < c.time - 3); });
+test('the power cruiser rides the loop', () => { for (const b of [0.6, 0.9]) { const r = lap(CRUISER, b); console.log('cruiser', b, JSON.stringify(r)); assert.equal(r.crashed, null); assert.ok(r.off < 2 && r.graze === 0); } });

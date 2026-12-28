@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Moto, NO_HANDS, STEP, G, type Controls } from '../src/physics/moto.ts';
-import { ADVENTURE, CHOPPER } from '../src/physics/bikes.ts';
+import { ADVENTURE, CHOPPER, CRUISER } from '../src/physics/bikes.ts';
 import type { Ground, Surface } from '../src/world/ground.ts';
 const plane = (surface: Surface = 'asphalt', grade = 0): Ground => ({ sample: (_x, z, o) => { o.y = z * grade; const l = Math.hypot(1, grade); o.nx = 0; o.ny = 1 / l; o.nz = -grade / l; o.surface = surface; return o; } });
 const bike = (g: Ground = plane(), speed = 0) => { const m = new Moto(ADVENTURE, g); m.place(0, 0, 0); ride(m, 0.5, {}); if (speed) { m.speed = speed; for (let i = 0; i < 8; i++) ride(m, 0.3, { throttle: 0.15 }); m.speed = speed; } return m; };
@@ -41,4 +41,9 @@ test('the chopper: heavy, long, strong from below, less lean', () => {
   const s = new Moto(CHOPPER, plane()); s.place(0, 0, 0); s.speed = 27.8; s.gear = 4; ride(s, 9, { brake: 1 }); near(s.z, 40, 60, 'chopper stop from 100, m'); assert.equal(s.crashed, null);
   const c = new Moto(CHOPPER, plane()); c.place(0, 0, 0); c.speed = 16; c.gear = 3; ride(c, 4, { steer: 1, throttle: 0.2 }, b => { b.speed = 16; }); near(deg(c.lean), 28, 37, 'chopper lean'); assert.equal(c.crashed, null);
   const w = new Moto(CHOPPER, plane()); w.place(0, 0, 0); w.speed = 2; ride(w, 9, { steer: 1 }, b => { b.speed = 2; }); near(1 / w.bend, 2.6, 4.5, 'chopper turning circle, radius'); const l = new Moto(CHOPPER, plane()); l.place(0, 0, 0); ride(l, 0.8, { throttle: 1 }); near(l.rpm, 1800, 3400, 'pulling away, rpm');
+});
+
+test('the power cruiser stands between the two', () => {
+  const run = (s: typeof CRUISER) => { const m = new Moto(s, plane()); m.place(0, 0, 0); let t = 0; ride(m, 25, { throttle: 1 }, (b, x) => { if (!t && b.speed > 27.8) t = x; }); return [t, m.speed * 3.6]; }, [t, top] = run(CRUISER); near(t, 3.8, 5.6, 'cruiser 0-100, s'); near(top, 165, 205, 'cruiser top, km/h');
+  const c = new Moto(CRUISER, plane()); c.place(0, 0, 0); c.speed = 17; c.gear = 3; ride(c, 4, { steer: 1, throttle: 0.2 }, b => { b.speed = 17; }); near(deg(c.lean), 34, 41, 'cruiser lean'); assert.equal(c.crashed, null);
 });
