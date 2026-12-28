@@ -1,7 +1,11 @@
 // All sound of the ride: recorded loops mixed by revs, load, speed and ground, and short single sounds.
-import { CLIPS, type Clip, type ClipName } from './table.ts';
-import { ENGINE, bend, engineGains, newLevels, rideLevels, type RideState } from './mix.ts';
+import { SETS, SHARED, type Clip, type SetName, type SoundSet } from './table.ts';
+import { bend, engineGains, engineMix, newLevels, rideLevels, type EngineMix, type RideState } from './mix.ts';
 export type { RideState, Surface } from './mix.ts';
+export type { SetName } from './table.ts';
+
+/** Heard when the sounds of the chosen bike cannot be loaded. */
+const FALLBACK: SetName = 'chopper';
 
 /** A number of the sound graph that glides to its goal. Asks the browser only when the goal has really moved. */
 class Knob {
@@ -15,18 +19,22 @@ class Knob {
   }
 }
 interface Voice { gain: Knob; rate: Knob }
-type Loop = (typeof ENGINE)[number] | 'tyre_asphalt' | 'tyre_gravel' | 'tyre_wet' | 'tyre_skid' | 'slide_road' | 'wind_speed' | 'amb_mountain' | 'amb_stream';
+/** All that belongs to one bike: its sounds, and once the sound engine runs its own strand of the graph. */
+interface Voices { name: SetName; mix: EngineMix; clips: Record<string, Clip>; buffers: Map<string, AudioBuffer>; gains: Float32Array; voices: (Voice | undefined)[]; sources: AudioBufferSourceNode[]; out: GainNode | null }
+type Loop = 'tyre_asphalt' | 'tyre_gravel' | 'tyre_wet' | 'tyre_skid' | 'slide_road' | 'wind_speed' | 'amb_mountain' | 'amb_stream';
 
 export class RideAudio {
   private readonly folder: string;
   private readonly makeContext: () => BaseAudioContext;
   private ctx: BaseAudioContext | null = null;
-  private readonly buffers = new Map<ClipName, AudioBuffer>();
+  private readonly buffers = new Map<string, AudioBuffer>();
   private readonly voices = new Map<Loop, Voice>();
-  private readonly engineVoices: (Voice | undefined)[] = [];
+  private bike: Voices | null = null;
+  /** The bike asked for last: a slow download of an earlier choice must not win. */
+  private wanted: SetName = 'cruiser';
+  private shared: Promise<unknown> | null = null;
   private main!: Knob; private engineGain!: Knob; private engineTone!: Knob;
   private mainNode!: GainNode; private engineNode!: GainNode; private shots!: GainNode;
-  private readonly gains = new Float32Array(ENGINE.length);
   private readonly levels = newLevels();
   private muted = false; private asleep = false; private sleepTimer = 0;
   /** Seconds since start(): the loops wait while the recorded start is heard. */
@@ -37,16 +45,35 @@ export class RideAudio {
   /** `makeContext` is for tests and for rendering without a loudspeaker. */
   constructor(folder = 'audio/', makeContext: () => BaseAudioContext = () => new AudioContext({ latencyHint: 'interactive' })) { this.folder = folder; this.makeContext = makeContext; }
 
-  /** Fetches and decodes everything. Never fails: a missing file is simply not heard. May be called before the first touch. */
-  async load(): Promise<void> {
+  /** Fetches and decodes the sounds of the road (once) and of this bike. Never fails: a missing file is simply not heard.
+   *  May be called before the first touch, and again whenever another bike is chosen: the old engine is heard until the new one is ready. */
+  async load(bike: SetName = this.wanted): Promise<void> {
+    this.wanted = bike;
+    this.shared ??= this.fetchAll('shared', SHARED, this.buffers, name => this.addLoop(name));
+    await Promise.all([this.shared, this.loadBike(bike)]);
+  }
+
+  private async loadBike(name: SetName): Promise<void> {
+    if (this.bike?.name === name) return;
+    const set: SoundSet = SETS[name], buffers = new Map<string, AudioBuffer>();
+    await this.fetchAll(name, set.clips, buffers);
+    if (this.wanted !== name) return;
+    if (!set.pull.some(n => buffers.has(n))) { if (name !== FALLBACK && this.bike?.name !== FALLBACK) { this.wanted = FALLBACK; await this.loadBike(FALLBACK); } return; }
+    const mix = engineMix(set), old = this.bike;
+    this.bike = { name, mix, clips: set.clips, buffers, gains: new Float32Array(mix.names.length), voices: [], sources: [], out: null };
+    if (!this.ctx) return;
+    if (old?.out) { const now = this.ctx.currentTime; old.out.gain.setTargetAtTime(0, now, 0.04); for (const s of old.sources) s.stop(now + 0.3); old.sources[0].onended = () => old.out!.disconnect(); }
+    this.addEngine();
+  }
+
+  private async fetchAll(folder: string, clips: Record<string, Clip>, into: Map<string, AudioBuffer>, ready?: (name: string) => void): Promise<void> {
     let decoder: OfflineAudioContext;
     try { decoder = new OfflineAudioContext(1, 1, 44100); } catch { return; }
-    await Promise.all((Object.keys(CLIPS) as ClipName[]).map(async name => {
+    await Promise.all(Object.keys(clips).map(async name => {
       try {
-        const answer = await fetch(`${this.folder}${name}.mp3`);
+        const answer = await fetch(`${this.folder}${folder}/${name}.mp3`);
         if (!answer.ok) return;
-        this.buffers.set(name, await decoder.decodeAudioData(await answer.arrayBuffer()));
-        this.addLoop(name);
+        into.set(name, await decoder.decodeAudioData(await answer.arrayBuffer())); ready?.(name);
       } catch { /* silent on purpose */ }
     }));
   }
@@ -57,6 +84,7 @@ export class RideAudio {
       try { this.ctx = this.makeContext(); } catch { return; }
       this.build(this.ctx);
       for (const name of this.buffers.keys()) this.addLoop(name);
+      this.addEngine();
     }
     if (!this.asleep) this.resume();
   }
@@ -78,16 +106,18 @@ export class RideAudio {
   update(state: RideState, dt: number): void {
     const ctx = this.ctx;
     if (!ctx || this.asleep) return;
-    const now = ctx.currentTime, l = rideLevels(state, this.levels), step = Math.min(Math.max(dt, 0), 0.1);
+    const bike = this.bike, now = ctx.currentTime, l = rideLevels(bike?.mix ?? SETS[FALLBACK], state, this.levels), step = Math.min(Math.max(dt, 0), 0.1);
     this.sinceStart += step;
     // A big twin does not idle evenly: revs and level wander a little, less and less as it spins up.
-    const loose = Math.max(0, Math.min(1, (2300 - state.rpm) / 1300)), kick = Math.sqrt(step);
+    const idle = bike?.mix.idle ?? 1000, loose = Math.max(0, Math.min(1, (2.4 * idle - state.rpm) / (1.4 * idle))), kick = Math.sqrt(step);
     this.wobble += -5 * step * this.wobble + kick * (Math.random() - 0.5) * 5; this.breath += -7 * step * this.breath + kick * (Math.random() - 0.5) * 5;
     const rpm = state.rpm * (1 + this.wobble * (0.003 + 0.022 * loose));
-    engineGains(rpm, state.load, this.gains);
-    for (let i = 0; i < ENGINE.length; i++) { const v = this.engineVoices[i]; if (v) { v.gain.set(this.gains[i], now); v.rate.set(bend(i, rpm), now); } }
-    // 1.5 s after the starter the loops come in under the end of the recorded start.
-    const ready = Math.max(0, Math.min(1, (this.sinceStart - 1.5) / 0.9));
+    if (bike) {
+      engineGains(bike.mix, rpm, state.load, bike.gains);
+      for (let i = 0; i < bike.voices.length; i++) { const v = bike.voices[i]; if (v) { v.gain.set(bike.gains[i], now); v.rate.set(bend(bike.mix, i, rpm), now); } }
+    }
+    // The loops come in under the last second of the recorded start.
+    const ready = Math.max(0, Math.min(1, (this.sinceStart - (bike?.buffers.get('start')?.duration ?? 0) + 1) / 0.7));
     this.engineGain.set(l.engine * ready * (1 + 0.08 * loose * this.breath), now, state.engineOn ? 0.05 : 0.03);
     this.engineTone.set(l.engineTone, now);
     this.loop('tyre_asphalt', l.asphalt, l.roll, now); this.loop('tyre_wet', l.wet, l.roll, now); this.loop('tyre_gravel', l.gravel, l.roll, now);
@@ -96,9 +126,9 @@ export class RideAudio {
   }
 
   /** The starter and the first beats. Set engineOn in the state at the same moment. */
-  start(): void { this.sinceStart = 0; this.shot('engine_start', 0.7); }
-  stop(): void { this.sinceStart = 99; this.shot('engine_stop', 0.6); }
-  shift(): void { this.shot('gear_clunk', 0.55, 0.06); }
+  start(): void { this.sinceStart = 0; this.shot('start', 0.7); }
+  stop(): void { this.sinceStart = 99; this.shot('stop', 0.6); }
+  shift(): void { this.shot('gear', 0.55, 0.06); }
   pop(): void { this.shot(Math.random() < 0.4 ? 'pop_1' : Math.random() < 0.6 ? 'pop_2' : 'pop_3', 0.35 + 0.25 * Math.random(), 0.12); }
   /** strength 0..1: the suspension at its stop, a stone against the frame. */
   clunk(strength: number): void { const s = Math.max(0, Math.min(1, strength)); if (s > 0.03) this.shot('chassis_clunk', 0.15 + 0.65 * s, 0.1); }
@@ -122,20 +152,27 @@ export class RideAudio {
   private setMain(): void { if (this.ctx) this.main.set(this.muted || this.asleep ? 0 : 1, this.ctx.currentTime); }
   private resume(): void { const c = this.ctx; if (c && 'close' in c && c.state !== 'running') void (c as AudioContext).resume().catch(() => {}); }
 
-  private addLoop(name: ClipName): void {
-    const ctx = this.ctx, buffer = this.buffers.get(name), marks = (CLIPS[name] as Clip).loop;
-    if (!ctx || !buffer || !marks || this.voices.has(name as Loop)) return;
-    const source = ctx.createBufferSource(), gain = ctx.createGain(), at = (ENGINE as readonly string[]).indexOf(name);
+  private play(ctx: BaseAudioContext, buffer: AudioBuffer, marks: [number, number], out: AudioNode): [Voice, AudioBufferSourceNode] {
+    const source = ctx.createBufferSource(), gain = ctx.createGain();
     source.buffer = buffer; source.loop = true; source.loopStart = marks[0]; source.loopEnd = marks[1];
     const voice: Voice = { gain: new Knob(gain.gain, 0.04, 0), rate: new Knob(source.playbackRate, 0.03, 1) };
-    source.connect(gain).connect(at >= 0 ? this.engineNode : this.mainNode); source.start(0, marks[0] + Math.random() * (marks[1] - marks[0]));
-    this.voices.set(name as Loop, voice); if (at >= 0) this.engineVoices[at] = voice;
+    source.connect(gain).connect(out); source.start(0, marks[0] + Math.random() * (marks[1] - marks[0])); return [voice, source];
+  }
+  private addLoop(name: string): void {
+    const buffer = this.buffers.get(name), marks = SHARED[name].loop;
+    if (this.ctx && buffer && marks && !this.voices.has(name as Loop)) this.voices.set(name as Loop, this.play(this.ctx, buffer, marks, this.mainNode)[0]);
+  }
+  private addEngine(): void {
+    const ctx = this.ctx, bike = this.bike;
+    if (!ctx || !bike || bike.out) return;
+    const out = bike.out = ctx.createGain(); out.connect(this.engineNode);
+    bike.mix.names.forEach((name, i) => { const buffer = bike.buffers.get(name), marks = bike.clips[name].loop; if (buffer && marks) { const [voice, source] = this.play(ctx, buffer, marks, out); bike.voices[i] = voice; bike.sources.push(source); } });
   }
   private loop(name: Loop, gain: number, rate: number, now: number): void { const v = this.voices.get(name); if (v) { v.gain.set(gain, now, 0.08); v.rate.set(rate, now, 0.1); } }
 
   /** A short sound, each time a little higher or lower by up to `spread`. */
-  private shot(name: ClipName, volume: number, spread = 0): void {
-    const ctx = this.ctx, buffer = this.buffers.get(name);
+  private shot(name: string, volume: number, spread = 0): void {
+    const ctx = this.ctx, buffer = this.bike?.buffers.get(name) ?? this.buffers.get(name);
     if (!ctx || !buffer || this.asleep || this.muted) return;
     const source = ctx.createBufferSource(), gain = ctx.createGain();
     source.buffer = buffer; source.playbackRate.value = 1 + spread * (Math.random() * 2 - 1); gain.gain.value = volume;

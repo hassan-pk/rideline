@@ -3,6 +3,7 @@
     "note": "FSD50K, the data set the Freesound team made of its clips; licence of each clip read in its metadata (dev/eval_clips_info_FSD50K.json)",
     "url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/clips/{part}/{id}.wav",
     "clips": {
+      "412431": "dev", "412432": "dev", "412436": "dev", "412437": "dev", "338121": "dev", "338125": "dev", "119774": "dev",
       "420464": "dev", "202809": "eval", "385935": "dev", "396489": "eval", "97605": "eval",
       "135447": "eval", "244296": "dev", "414763": "dev", "406618": "eval"
     }
