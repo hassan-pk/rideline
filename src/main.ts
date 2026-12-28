@@ -6,6 +6,7 @@ import { BikeView } from './game/bike.ts';
 import { Cameras } from './game/cameras.ts';
 import { Input } from './game/input.ts';
 import { Rider } from './game/rider.ts';
+import { Sparks } from './game/sparks.ts';
 import { CRUISER } from './physics/bikes.ts';
 import { Collide } from './physics/collide.ts';
 import type { Fall } from './physics/fall.ts';
@@ -26,7 +27,7 @@ addEventListener('resize', fit); fit();
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); let parts = 0; const got = <T>(x: T) => { progress(15 + ++parts * 25); return x; };
 const [bikeFile, riderFile, world] = await Promise.all([loader.loadAsync('models/bike.glb').then(got), loader.loadAsync(settings.quality ? 'models/rider.glb' : 'models/rider_lod.glb').then(got), Promise.resolve().then(() => createWorld(scene, renderer, settings.quality as 0 | 1 | 2)).then(got)]);
 const moto = new Moto(CRUISER, world.ground), bike = new BikeView(bikeFile.scene), rider = new Rider(riderFile.scene), collide = new Collide(world.obstacles), cameras = new Cameras(camera, world.ground);
-scene.add(bike.root, rider.root); riderFile.scene.traverse(o => { if ((o as { isMesh?: boolean }).isMesh) o.castShadow = true; });
+const sparks = new Sparks(); scene.add(bike.root, rider.root, sparks.root); riderFile.scene.traverse(o => { if ((o as { isMesh?: boolean }).isMesh) o.castShadow = true; });
 /* Comes a moment later; until then the full model throws its own shadow. */ loader.loadAsync('models/bike_lod.glb').then(f => bike.shadowFrom(f.scene)).catch(() => { /* Then it stays so. */ });
 const seat = { seat: bike.part('seat'), gripL: bike.part('grip_l'), gripR: bike.part('grip_r'), pegL: bike.part('peg_l'), pegR: bike.part('peg_r'), ground: 0 };
 const s0 = world.road.start; moto.place(s0.x, s0.z, s0.heading);
@@ -69,10 +70,12 @@ function draw(ahead: number, dt: number, now: number) {
     bike.update(m, m.x, m.y, m.z, now); bike.root.updateMatrixWorld(true); seat.ground = m.under.c.y;
     rider.update(bike.body, seat, { lean: m.lean, surge: Math.max(-1, Math.min(1, m.accel / 7)), steer: m.steer, look: Math.max(-0.9, Math.min(0.9, Math.atan(m.bend * Math.min(30, 6 + m.speed)) * 1.2)), stand: m.airborne ? 1 : m.speed > 4 && (m.under.r.surface === 'gravel' || m.under.r.surface === 'dirt' || m.under.r.surface === 'grass') ? 0.55 : 0, footDown: m.speed < 1.2 && mode !== 'menu' || m.speed < 0.3 ? 1 : 0, back: m.spec.back, knees: m.spec.knees, elbows: m.spec.elbows, speed: m.speed, time, headless: cameras.first && !fall }, dt || 1e-4);
   }
+  { // The peg on the inner side of the bend.
+    const metal = m.under.r.surface === 'asphalt' || m.under.r.surface === 'wet' ? m.touch * Math.min(1, m.speed / 8) : 0, side = Math.sign(m.lean) * 0.42, h = m.heading; sparks.update(dt, fall ? 0 : metal, m.x + Math.cos(h) * side, m.under.c.y, m.z - Math.sin(h) * side, Math.sin(h) * m.speed, Math.cos(h) * m.speed); }
   const first = cameras.first; if (fall) cameras.first = false; cameras.update(m, fx, fy, fz, bike.part('eye'), rider.bones.get('head')!, dt || 1e-4, time); cameras.first = first;
   world.update(camera, dt, { x: fx, y: fy, z: fz }); ui.update(m, now); const off = m.under.r.surface;
   if (mode === 'ride' && (off === 'grass' || off === 'rock') && m.speed > 6 && now - saidOff > 25000) { saidOff = now; ui.say('Soft ground: be gentle with the bar', 2.5); }
-  audio.update({ rpm: m.rpm, throttle: m.throttle, load: m.throttle > 0.05 ? m.throttle : -Math.min(1, m.rpm / m.spec.redline), speed: Math.abs(m.speed), surface: m.under.r.surface, slip: fall ? 0 : m.slip, airborne: m.airborne, sliding: fall ? Math.min(1, fall.sliding / 12) : 0, firstPerson: cameras.first && !fall, engineOn: started && !fall }, dt);
+  audio.update({ rpm: m.rpm, throttle: m.throttle, load: m.throttle > 0.05 ? m.throttle : -Math.min(1, m.rpm / m.spec.redline), speed: Math.abs(m.speed), surface: m.under.r.surface, slip: fall ? 0 : m.slip, airborne: m.airborne, sliding: fall ? Math.min(1, fall.sliding / 12) : m.touch * 0.45 * Math.min(1, m.speed / 8), firstPerson: cameras.first && !fall, engineOn: started && !fall }, dt);
   [m.x, m.y, m.z, m.course, m.lean, m.pitch] = keep; renderer.render(scene, camera);
 }
 await Promise.race([world.ready, new Promise(r => setTimeout(r, 8000))]); apply(); ui.menu(true); progress(100); draw(0, 0, performance.now()); requestAnimationFrame(t => { last = t; frame(t); }); document.getElementById('load')!.classList.add('gone'); setTimeout(() => document.getElementById('load')!.remove(), 700);

@@ -25,14 +25,21 @@ export class BikeView {
   part(n: string) { return this.parts.get(n)!; }
   /** `dark`: 0 day .. 1 night. */
   update(m: Moto, x: number, y: number, z: number, now: number, dark = 0) {
-    const s = m.spec, h = m.heading, sin = Math.sin(h), cos = Math.cos(h), b = s.cgX, roll = m.lean;
+    const s = m.spec, v = Math.abs(m.speed), h = m.heading, sin = Math.sin(h), cos = Math.cos(h), b = s.cgX, roll = m.lean;
     // The point between tyre and road wanders over the round tyre: the bike rolls on it instead of turning on a knife edge.
-    this.root.position.set(x - sin * b, y - Math.sin(m.pitch) * b + TYRE * (1 - Math.cos(roll)), z - cos * b); this.root.rotation.set(-m.pitch, h, 0, 'YXZ'); this.body.position.x = -Math.sin(roll) * TYRE * 0.4; this.body.rotation.z = -roll;
+    this.root.position.set(x - sin * b, y - Math.sin(m.pitch) * b + TYRE * (1 - Math.cos(roll)), z - cos * b); this.root.rotation.set(-m.pitch, h, 0, 'YXZ'); this.body.position.x = -Math.sin(roll) * TYRE * 0.4; this.body.rotation.z = -roll - this.shake(m);
+    // At walking pace a rider is never quite still: the bar hunts for the balance and the bike answers half a second later.
+    const slow = Math.min(1, Math.max(0, (v - 0.3) / 0.7)) * Math.min(1, Math.max(0, (4.5 - v) / 3)), hunt = (t: number) => Math.sin(t * 5.1) * 0.6 + Math.sin(t * 7.3 + 1) * 0.4, most = 0.0135 * s.gyro; this.body.rotation.z += slow * most * 0.33 * hunt(m.time - 0.5);
     const sagF = s.mass * 9.81 * b / s.wheelbase / s.springF, sagR = s.mass * 9.81 * (1 - b / s.wheelbase) / s.springR, front = Math.max(-0.12, Math.min(0.15, m.pressF - sagF)), rear = Math.max(-0.12, Math.min(0.15, m.pressR - sagR));
     this.part('fork_lower').position.copy(this.rest.get('fork_lower')!); this.part('fork_lower').position.y += front / Math.cos(this.rake); this.part('swingarm').rotation.x = this.armRest + Math.asin(rear / this.armLength);
-    this.part('steer').rotation.order = 'XYZ'; this.turnBar(m.steer); this.part('wheel_front').rotation.x = m.turnF; this.part('wheel_rear').rotation.x = m.turnR; this.part('lever_brake').rotation.y = -m.frontBrake * 0.22;
+    this.part('steer').rotation.order = 'XYZ'; this.turnBar(m.steer + slow * most * hunt(m.time)); this.part('wheel_front').rotation.x = m.turnF; this.part('wheel_rear').rotation.x = m.turnR; this.part('lever_brake').rotation.y = -m.frontBrake * 0.22;
     if (this.tail) this.tail.emissiveIntensity = m.frontBrake + m.rearBrake > 0.05 ? 3.5 : 0.5; this.lamp.intensity = dark * 220; this.lamp.visible = dark > 0.02;
     if (this.dash && now - this.dashAt > 60) { this.dashAt = now; this.drawDash(m); }
+  }
+  /** Every firing is a kick, and the gaps between them are the character of the engine. With more revs the kicks melt together. */
+  private shake(m: Moto) {
+    if (!m.engineOn) return 0; const s = m.spec, cycle = 120 / m.rpm; let at = 0, sum = 0; for (const gap of s.beat) { let since = m.phase - at / 720; if (since < 0) since++; sum += Math.exp(-since * cycle * 24) * Math.sin(since * cycle * 75); at += gap; }
+    return s.shake * sum / (1 + ((m.rpm - s.idle) / 900) ** 2);
   }
   private bar = 0; private turnBar(to: number) { this.part('steer').rotateY(to - this.bar); this.bar = to; }
   private drawDash(m: Moto) {

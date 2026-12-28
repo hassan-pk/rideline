@@ -47,3 +47,15 @@ test('the power cruiser stands between the two', () => {
   const run = (s: typeof CRUISER) => { const m = new Moto(s, plane()); m.place(0, 0, 0); let t = 0; ride(m, 25, { throttle: 1 }, (b, x) => { if (!t && b.speed > 27.8) t = x; }); return [t, m.speed * 3.6]; }, [t, top] = run(CRUISER); near(t, 3.8, 5.6, 'cruiser 0-100, s'); near(top, 165, 205, 'cruiser top, km/h');
   const c = new Moto(CRUISER, plane()); c.place(0, 0, 0); c.speed = 17; c.gear = 3; ride(c, 4, { steer: 1, throttle: 0.2 }, b => { b.speed = 17; }); near(deg(c.lean), 34, 41, 'cruiser lean'); assert.equal(c.crashed, null);
 });
+
+// What the research asked for: docs/BIKE_RESEARCH.md
+test('each class leans over at its own pace, all more slowly at speed', () => {
+  const pace = (s: typeof CRUISER, v: number) => { const m = new Moto(s, plane()); m.place(0, 0, 0); m.speed = v; m.gear = 4; let most = 0; ride(m, 3, { steer: 1, throttle: 0.2 }, b => { b.speed = v; }); ride(m, 3, { steer: -1, throttle: 0.2 }, b => { b.speed = v; most = Math.max(most, -b.leanRate); }); assert.equal(m.crashed, null); return deg(most); };
+  const [c, p, a] = [CHOPPER, CRUISER, ADVENTURE].map(s => pace(s, 20)); near(c, 45, 58, 'chopper'); near(p, 54, 68, 'cruiser'); near(a, 68, 85, 'adventure'); assert.ok(c < p - 5 && p < a - 8); for (const s of [CHOPPER, CRUISER, ADVENTURE]) assert.ok(pace(s, 30) < pace(s, 12) * 0.8);
+});
+test('the engine revs freely when the brake holds the bike, a light flywheel faster', () => {
+  const to = (s: typeof CRUISER) => { const m = new Moto(s, plane()); m.place(0, 0, 0); ride(m, 0.5, { brake: 1 }); let t = 9; ride(m, 2, { brake: 1, throttle: 1 }, (b, x) => { if (t === 9 && b.rpm > s.idle + 2500) t = x; }); assert.ok(Math.abs(m.speed) < 0.01); assert.ok(m.rpm <= s.torque[s.torque.length - 1][0]); ride(m, 2.5, { brake: 0.4 }); near(m.rpm, s.idle * 0.9, s.idle * 1.05, 'idle again'); return t; };
+  const [c, p, a] = [CHOPPER, CRUISER, ADVENTURE].map(to); assert.ok(a < p && p < c, [a, p, c].join()); near(c, 0.25, 0.9, 'chopper');
+});
+test('a gear change is felt, and does not throw him in a bend', () => { const m = new Moto(CRUISER, plane()); m.place(0, 0, 0); let low = 99, high = 0; ride(m, 5, { throttle: 1 }, (b, t) => { if (t > 1.5) { low = Math.min(low, b.accel); high = Math.max(high, b.accel); } }); assert.ok(high - low > 4, `${low} ${high}`); const c = new Moto(CRUISER, plane()); c.place(0, 0, 0); c.speed = 17; c.gear = 4; c.auto = false; ride(c, 2, { steer: 0.95, throttle: 0.2 }); ride(c, 0.02, { steer: 0.95, down: true }); ride(c, 1.5, { steer: 0.95 }); assert.equal(c.crashed, null); });
+test('at the lean limit the cruiser scrapes, the adventure bike does not', () => { const t = (s: typeof CRUISER) => { const m = new Moto(s, plane()); m.place(0, 0, 0); m.speed = 17; m.gear = 3; ride(m, 4, { steer: 1, throttle: 0.2 }, b => { b.speed = 17; }); assert.equal(m.crashed, null); return m.touch; }; near(t(CRUISER), 0.3, 1, 'cruiser'); near(t(CHOPPER), 0.3, 1, 'chopper'); assert.equal(t(ADVENTURE), 0); });

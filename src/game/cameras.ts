@@ -16,7 +16,9 @@ export class Cameras {
     if (this.fresh) { this.yaw = m.course; this.back = this.distance; this.roll = this.side = 0; this.lastY = y; this.look = 0; this.pitch = m.pitch; }
     if (this.first) {
       eye.getWorldPosition(at); head.getWorldPosition(to); this.look = damp(this.look, MathUtils.clamp(ahead * 0.55, -0.6, 0.6), 5, dt); this.pitch = damp(this.pitch, m.pitch, 7, dt); this.roll = damp(this.roll, m.lean * 0.62, 12, dt);
-      const buzz = m.engineOn ? 0.0006 + fast * 0.0011 : 0; c.position.copy(at); c.position.y += Math.sin(time * 47) * buzz; c.position.x += Math.sin(time * 61) * buzz * 0.6;
+      c.position.copy(at); // Engine through the seat, wind at the helmet, and metal that rattles over the asphalt.
+      const buzz = m.engineOn ? 0.0004 + 0.0011 * (m.rpm / m.spec.redline) ** 2 : 0, wind = 0.0028 * Math.min(1.6, (v / 33) ** 2), rattle = m.touch * 0.0022;
+      c.position.y += Math.sin(time * 47) * buzz + (Math.sin(time * 17.3) * 0.5 + Math.sin(time * 29.9 + 2) * 0.3 + Math.sin(time * 41 + 1) * 0.2) * wind + Math.sin(time * 118) * rattle; c.position.x += Math.sin(time * 61) * buzz * 0.6 + (Math.sin(time * 13.7 + 4) * 0.6 + Math.sin(time * 33.1) * 0.4) * wind;
       const h = m.heading + this.look, p = this.pitch - 0.075; fwd.set(Math.sin(h) * Math.cos(p), Math.sin(p), Math.cos(h) * Math.cos(p)); to.copy(c.position).add(fwd); c.up.copy(UP).applyQuaternion(q.setFromAxisAngle(fwd, this.roll)); c.lookAt(to); this.lens(portrait ? 84 : 70 + fast * 8, dt); c.near = 0.06; this.fresh = false; return;
     }
     // It follows the course, not the nose: in a slide one sees the bike go sideways.
