@@ -238,6 +238,13 @@ export class Path {
     return ((6 * f * g) / this.step) * (a[j] - a[i]) + g * (1 - 3 * f) * b[i] + f * (3 * f - 2) * b[j];
   }
   height(): number { return this.cubic(this.h, this.g); }
+  /** How many samples a mesh may skip from sample i on without leaving the profile by more than some millimetres. */
+  stride(i: number): number {
+    const k = Math.abs(this.k[i]);
+    let b = 0, g = 0;
+    for (let j = i; j < Math.min(this.count, i + 3); j++) { b = Math.max(b, Math.abs(this.dBank[j + 1] - this.dBank[j])); g = Math.max(g, Math.abs(this.dHalf[j + 1] - this.dHalf[j])); }
+    return k > 0.03 || b > 0.0008 || g > 0.01 ? 1 : k > 0.012 || b > 0.0002 ? 2 : 3;
+  }
   lerp(a: Float64Array): number { return a[this.i] + (a[this.i + 1] - a[this.i]) * this.f; }
 
   /** Slow search for the nearest sample, for set-up and rare calls. */

@@ -184,7 +184,7 @@ mat3 tm = mat3(instanceMatrix); vec3 s2 = vec3(dot(tm[0], tm[0]), dot(tm[1], tm[
 vec3 transformed = ((side * position.x * sqrt(s2.x) + vec3(0.0, position.y * sqrt(s2.y), 0.0)) * tm) / s2;
 vT = vec2((position.x * 2.0 + 0.5 + step(0.5, fract(instanceMatrix[3].x * 0.5))) * 0.5, position.y);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vT; uniform sampler2D tTree;')
-      .replace('#include <map_fragment>', 'vec4 t = texture2D(tTree, vT); diffuseColor.rgb = vec3(1.08, 1.0, 1.02) * t.rgb * t.rgb / max(t.a * t.a, 0.05); diffuseColor.a = t.a;')
+      .replace('#include <map_fragment>', 'vec4 t = texture2D(tTree, vT); diffuseColor.rgb = vec3(0.96, 0.88, 0.90) * t.rgb * t.rgb / max(t.a * t.a, 0.05); diffuseColor.a = t.a * 0.86;')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= 0.2;');
   };
@@ -304,7 +304,7 @@ export class Plants {
   paint(renderer: WebGLRenderer): void { this.pictures.draw(renderer); this.dirty = true; }
 
   setQuality(q: 0 | 1 | 2): void {
-    this.reach = [{ near: 22, middle: 75, grass: 24, density: 130 }, { near: 36, middle: 110, grass: 38, density: 330 }, { near: 55, middle: 170, grass: 50, density: 400 }][q];
+    this.reach = [{ near: 22, middle: 75, grass: 24, density: 130 }, { near: 36, middle: 135, grass: 38, density: 330 }, { near: 55, middle: 170, grass: 50, density: 400 }][q];
     this.cells.clear(); this.dirty = true;
   }
 

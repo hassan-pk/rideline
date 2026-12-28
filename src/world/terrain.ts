@@ -113,7 +113,7 @@ export function buildLand(ground: Ground, shade: Shade, material: Material, qual
       ground.sample(x, z, hit);
       let y = hit.y;
       const d = near(x, z);
-      if (d < DIVE) y -= d < 1 ? 1.2 : 0.7;
+      if (d < DIVE) y -= d < 1.2 ? 3.2 : 1.6;
       else if (Math.abs(x - pad.x) < pad.hx && Math.abs(z - pad.z) < pad.hz) y -= 0.05;
       lowest = Math.min(lowest, y);
       b.vertex(x, y, z, hit.nx, hit.ny, hit.nz);
@@ -187,10 +187,10 @@ export function buildLand(ground: Ground, shade: Shade, material: Material, qual
       }
       row = r;
       if (i >= to) break;
-      i = Math.min(to, i + (Math.abs(k) > 0.03 ? 1 : Math.abs(k) > 0.012 ? 2 : 3));
+      i = Math.min(to, i + p.stride(i));
     }
   };
-  const LEN = 202, wide = [-0.12, 0.25, 0.7, 1.2, 1.8, 2.5, 3.3, 4.4, 5.9, 8.0];
+  const LEN = 202, wide = [-0.12, 0.2, 0.6, 1.2, 1.5, 1.85, 2.25, 2.75, 3.2, 3.6, 3.95, 4.4, 5.3, 6.6, 8.6];
   for (let i = 0; i < main.count; i += LEN) {
     const b = new Builder();
     for (const side of [1, -1]) strip(b, i, Math.min(main.count, i + LEN), main, side, wide, (k) => main.half[k], SHOULDER - 0.1);

@@ -5,7 +5,7 @@ import {
   type Texture, type WebGLRenderer,
 } from 'three';
 
-const BASE = import.meta.env.BASE_URL + 'textures/world/';
+const BASE = (import.meta.env?.BASE_URL ?? '/') + 'textures/world/';
 export const LAYERS = ['grass', 'dirt', 'scree', 'rock', 'gravel', 'asphalt'] as const;
 
 export async function image(name: string): Promise<HTMLImageElement> {
@@ -258,7 +258,7 @@ void ground() {
   vec3 baked = texture2D(tFar, vec2((p.x + 6918.0) / 14336.0, (p.z + 7018.0) / 14336.0)).rgb;
   vec2 g = baked.rg * 2.0 - 1.0;
   N = normalize(vec3(g.x, sqrt(max(0.02, 1.0 - dot(g, g))), g.y));
-  takeRock(p, N, px, py, 9.0); c = gColor; b = gBump * 0.9; h = gHeight;
+  takeRock(p, N, px, py, 9.0); c = gColor * vec3(1.26, 1.19, 1.10); b = gBump * 0.9; h = gHeight;
   vec3 wide = texture2D(tMacro, p.xz / 1900.0).rgb;
   c *= mix(0.72, 1.18, near.g * 0.3 + macro.b * 0.7) * mix(vec3(0.93, 0.95, 1.0), vec3(1.08, 1.0, 0.9), wide.r);
   // Bands of the rock show on the steep faces.
@@ -270,7 +270,7 @@ void ground() {
   float green = smoothstep(620.0, 180.0, p.y + (wide.g - 0.5) * 380.0);
   c = mix(c, mix(scree, dry, green), soft * 0.9);
   float wood = green * smoothstep(0.52, 0.62, macro.r * 0.6 + wide.b * 0.35 + near.b * 0.2) * smoothstep(0.62, 0.75, N.y) * smoothstep(30.0, 90.0, p.y);
-  c = mix(c, vec3(0.055, 0.072, 0.040) * mix(0.7, 1.4, near.g), wood * 0.85);
+  c = mix(c, vec3(0.085, 0.092, 0.050) * mix(0.6, 1.4, near.g), wood * 0.72);
   float snow = smoothstep(0.35, 0.62, baked.b + (h - 0.5) * 0.35 + (near.r - 0.5) * 0.25);
   c = mix(c, vec3(0.86, 0.89, 0.93), snow); b *= 1.0 - 0.75 * snow; sRough = mix(0.95, 0.7, snow);
 #endif

@@ -32,8 +32,7 @@ export function buildAsphalt(ground: Ground, material: Material): Group {
       }
       if (rows++) for (let a = 0; a < w - 1; a++) { const q = (rows - 1) * w + a, l = q - w; b.quad(l, q, q + 1, l + 1); }
       if (i >= to) break;
-      const k = Math.abs(main.k[i]);
-      i = Math.min(to, i + (k > 0.03 ? 1 : k > 0.012 ? 2 : 3));
+      i = Math.min(to, i + main.stride(i));
     }
     done(b, 'asphalt');
   }
