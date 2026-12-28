@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Moto, NO_HANDS, STEP, G, type Controls } from '../src/physics/moto.ts';
-import { ADVENTURE } from '../src/physics/bikes.ts';
+import { ADVENTURE, CHOPPER } from '../src/physics/bikes.ts';
 import type { Ground, Surface } from '../src/world/ground.ts';
 const plane = (surface: Surface = 'asphalt', grade = 0): Ground => ({ sample: (_x, z, o) => { o.y = z * grade; const l = Math.hypot(1, grade); o.nx = 0; o.ny = 1 / l; o.nz = -grade / l; o.surface = surface; return o; } });
 const bike = (g: Ground = plane(), speed = 0) => { const m = new Moto(ADVENTURE, g); m.place(0, 0, 0); ride(m, 0.5, {}); if (speed) { m.speed = speed; for (let i = 0; i < 8; i++) ride(m, 0.3, { throttle: 0.15 }); m.speed = speed; } return m; };
@@ -35,3 +35,10 @@ test('without ABS a full front brake in a bend throws him', () => { const m = bi
 test('a crest: he flies, lands and rides on', () => { const g: Ground = { sample: (_x, z, o) => { const s = 60 + Math.max(0, z - 40); o.y = z < 40 ? 0 : z < 52 ? (z - 40) * 0.14 : Math.max(0, 1.68 - (z - 52) * 0.2); o.nx = 0; o.ny = 1; o.nz = 0; o.surface = 'asphalt'; return void s, o; } }, m = bike(g, 0); m.speed = 22; let air = false, low = 9; ride(m, 5, { throttle: 0.3 }, b => { air ||= b.airborne; low = Math.min(low, b.y - Math.min(b.under.f.y, b.under.r.y)); }); assert.ok(air, 'never flew'); assert.equal(m.crashed, null); assert.ok(low > -0.25, `through the road ${low}`); });
 test('manual gearbox changes what the engine can do', () => { const go = (g: number) => { const m = bike(plane(), 14); m.auto = false; m.gear = g; ride(m, 1.5, { throttle: 1 }); return m.speed; }; assert.ok(go(2) > go(5) + 2); const m = bike(plane(), 30); m.auto = false; m.gear = 4; ride(m, 0.02, { down: true }); ride(m, 0.3, {}); ride(m, 0.02, { down: true }); ride(m, 0.3, {}); ride(m, 0.02, { down: true }); assert.ok(m.gear >= 2, 'over-revved'); });
 test('the same ride twice is the same ride', () => { const go = () => { const m = bike(); for (let i = 0; i < 40; i++) ride(m, 0.25, { throttle: i % 5 / 5, steer: Math.sin(i), brake: i % 7 === 0 ? 1 : 0 }); return [m.x, m.z, m.speed, m.lean]; }; assert.deepEqual(go(), go()); });
+
+test('the chopper: heavy, long, strong from below, less lean', () => {
+  const m = new Moto(CHOPPER, plane()); m.place(0, 0, 0); let t100 = 0; ride(m, 30, { throttle: 1 }, (b, t) => { if (!t100 && b.speed > 27.8) t100 = t; }); near(t100, 4.4, 7, 'chopper 0-100, s'); near(m.speed * 3.6, 145, 190, 'chopper top, km/h');
+  const s = new Moto(CHOPPER, plane()); s.place(0, 0, 0); s.speed = 27.8; s.gear = 4; ride(s, 9, { brake: 1 }); near(s.z, 40, 60, 'chopper stop from 100, m'); assert.equal(s.crashed, null);
+  const c = new Moto(CHOPPER, plane()); c.place(0, 0, 0); c.speed = 16; c.gear = 3; ride(c, 4, { steer: 1, throttle: 0.2 }, b => { b.speed = 16; }); near(deg(c.lean), 28, 37, 'chopper lean'); assert.equal(c.crashed, null);
+  const w = new Moto(CHOPPER, plane()); w.place(0, 0, 0); w.speed = 2; ride(w, 9, { steer: 1 }, b => { b.speed = 2; }); near(1 / w.bend, 2.6, 4.5, 'chopper turning circle, radius'); const l = new Moto(CHOPPER, plane()); l.place(0, 0, 0); ride(l, 0.8, { throttle: 1 }); near(l.rpm, 1800, 3400, 'pulling away, rpm');
+});

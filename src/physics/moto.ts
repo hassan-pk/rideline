@@ -89,7 +89,7 @@ export class Moto {
     const wheelRpm = v / S.wheelR * 60 / (2 * Math.PI); let ratio = S.gears[this.gear - 1]; this.sinceShift += dt; this.gears(c, wheelRpm);
     ratio = S.gears[this.gear - 1]; const joined = wheelRpm * ratio, clutch = this.shift > 0 ? 0 : 1; this.shift = Math.max(0, this.shift - dt);
     // Pulling away the clutch slips: the engine holds revs that the wheel does not have yet.
-    const launch = S.idle + (this.gear === 1 ? 2600 : 900) * this.throttle, slips = joined < launch, target = clutch ? Math.max(joined, launch) : this.rpm + (this.throttle > 0.3 ? -9000 : -5000) * dt * 0.6;
+    const span = S.redline - S.idle, launch = S.idle + (this.gear === 1 ? 0.34 : 0.12) * span * this.throttle, slips = joined < launch, target = clutch ? Math.max(joined, launch) : this.rpm + (this.throttle > 0.3 ? -0.7 : -0.4) * span * dt;
     this.rpm += (Math.max(S.idle, target) - this.rpm) * Math.min(1, dt * (clutch ? 22 : 8)); this.rpm = clamp(this.rpm, S.idle * 0.92, S.torque[S.torque.length - 1][0]);
     const push = this.torqueAt(this.rpm) * this.throttle, hold = slips && v < 2 ? 0 : S.engineBrake * (0.25 + 0.75 * this.rpm / S.redline) * (1 - this.throttle);
     let drive = this.engineOn ? (push - hold) * ratio / S.wheelR * 0.93 * clutch : 0; if (hold > push && v < 0.6) drive *= v / 0.6;
@@ -154,7 +154,7 @@ export class Moto {
     if (this.shift > 0) return; const now = wheelRpm * S.gears[this.gear - 1];
     if (!this.auto) { if (c.up && this.gear < last) to(this.gear + 1); else if (c.down && this.gear > 1 && wheelRpm * S.gears[this.gear - 2] < S.redline) to(this.gear - 1); return; }
     // Automatic: it changes up later the wider the throttle is, and down early under braking, so that the engine helps.
-    const up = 3700 + (S.redline - 700 - 3700) * this.throttle ** 1.6, down = 2100 + 2300 * this.throttle + (this.frontBrake > 0.3 ? 900 : 0);
+    const span = S.redline - S.idle, up = S.idle + span * (0.31 + 0.6 * this.throttle ** 1.6), down = S.idle + span * (0.1 + 0.27 * this.throttle + (this.frontBrake > 0.3 ? 0.12 : 0));
     if (this.gear < last && now > up && this.sinceShift > 0.45 && Math.abs(this.lean) < 0.75) to(this.gear + 1);
     else if (this.gear > 1 && now < down && this.sinceShift > 0.3 && wheelRpm * S.gears[this.gear - 2] < S.redline * 0.9) to(this.gear - 1);
   }
