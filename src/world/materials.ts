@@ -204,11 +204,11 @@ void ground() {
   c *= mix(vec3(0.80, 0.84, 0.74), vec3(1.16, 1.10, 1.02), mix(macro.g, near.g, 0.35));
   // Low growth and bare spots, metres in size.
   float speck = texture2D(tMacro, vec2(p.x * 0.6 - p.z * 0.8, p.x * 0.8 + p.z * 0.6) / 71.0 + near.gb * 0.06).b;
-  c *= mix(vec3(1.0), mix(vec3(0.62, 0.66, 0.60), vec3(1.10, 1.07, 1.02), smoothstep(0.22, 0.55, speck)), 0.25 + 0.75 * vMixes.x);
+  c *= mix(vec3(1.0), mix(vec3(0.70, 0.74, 0.66), vec3(1.10, 1.07, 1.02), smoothstep(0.12, 0.72, speck)), (0.25 + 0.75 * vMixes.x) * mix(1.0, 0.5, smoothstep(100.0, 400.0, vDist)));
   // Tufts too far away to be drawn one by one.
   vec2 tp = mat2(0.819, 0.574, -0.574, 0.819) * p.xz;
   float tuft = texture2D(tMacro, tp / 10.7 + near.rb * 0.12).g * 0.55 + texture2D(tMacro, tp.yx / 4.1).r * 0.45;
-  c *= mix(1.0, mix(0.60, 1.07, smoothstep(0.34, 0.54, tuft)), smoothstep(4.0, 30.0, vDist) * (0.15 + 0.85 * smoothstep(0.1, 0.7, vMixes.x)) * (1.0 - vMixes.z));
+  c *= mix(1.0, mix(0.66, 1.06, smoothstep(0.28, 0.60, tuft)), smoothstep(4.0, 30.0, vDist) * mix(1.0, 0.35, smoothstep(60.0, 260.0, vDist)) * (0.15 + 0.85 * smoothstep(0.1, 0.7, vMixes.x)) * (1.0 - vMixes.z));
   float steep = smoothstep(0.86, 0.72, N.y + (near.b - 0.5) * 0.16 + (h - 0.5) * 0.08);
   if (steep > 0.01) {
     takeRock(p, N, px, py, 1.0);
@@ -267,10 +267,13 @@ void ground() {
   float soft = smoothstep(0.70, 0.86, N.y + (macro.r - 0.5) * 0.14 + (h - 0.5) * 0.08);
   vec3 scree = vec3(0.262, 0.232, 0.198) * mix(0.82, 1.14, near.r);
   vec3 dry = vec3(0.285, 0.232, 0.125) * mix(0.75, 1.15, macro.g);
-  float green = smoothstep(620.0, 180.0, p.y + (wide.g - 0.5) * 380.0);
+  float green = smoothstep(700.0, 120.0, p.y + (wide.g - 0.5) * 420.0);
   c = mix(c, mix(scree, dry, green), soft * 0.9);
-  float wood = green * smoothstep(0.52, 0.62, macro.r * 0.6 + wide.b * 0.35 + near.b * 0.2) * smoothstep(0.62, 0.75, N.y) * smoothstep(30.0, 90.0, p.y);
-  c = mix(c, vec3(0.085, 0.092, 0.050) * mix(0.6, 1.4, near.g), wood * 0.72);
+  // Darker growth: follows height, hollows and the slopes turned away from the sun, with wide soft borders.
+  vec3 slow = texture2D(tMacro, vec2(p.x * 0.8 + p.z * 0.6, p.z * 0.8 - p.x * 0.6) / 3100.0).rgb;
+  float moist = 0.55 * slow.g + 0.45 * wide.b + 0.55 * (N.x * 0.7 + N.z * 0.3) + 0.12 * (macro.r - 0.5);
+  float wood = green * smoothstep(0.30, 0.85, moist) * smoothstep(0.55, 0.8, N.y) * smoothstep(20.0, 140.0, p.y);
+  c = mix(c, vec3(0.115, 0.112, 0.062) * mix(0.8, 1.2, near.g), wood * 0.62);
   float snow = smoothstep(0.35, 0.62, baked.b + (h - 0.5) * 0.35 + (near.r - 0.5) * 0.25);
   c = mix(c, vec3(0.86, 0.89, 0.93), snow); b *= 1.0 - 0.75 * snow; sRough = mix(0.95, 0.7, snow);
 #endif

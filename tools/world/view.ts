@@ -1,6 +1,6 @@
 // Test page for the world alone. ?s=metres&o=offset&h=height&look=ahead in metres&fov=&q=quality
 // or ?eye=x,y,z&at=x,y,z (y above the ground). Without either, it rides along the road.
-import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { BoxGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { createWorld, type Quality } from '../../src/world/world.ts';
 
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -32,6 +32,10 @@ const shot = async (p: Record<string, string>) => {
   renderer.render(scene, camera);
   return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, built };
 };
+if (q.has('post')) { // a thin post in the left lane: does its shadow begin at its foot?
+  const a = world.road.at(64), post = new Mesh(new BoxGeometry(0.05, 0.6, 0.05), new MeshStandardMaterial({ color: 0xcc3311 }));
+  const x = a.x + 1.6; post.position.set(x, world.ground.sample(x, a.z, hit).y + 0.3, a.z); post.castShadow = true; scene.add(post);
+}
 Object.assign(window, { shot, world, scene, renderer });
 await world.ready;
 document.title = 'ready';

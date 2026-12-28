@@ -88,7 +88,7 @@ void main() {
   #include <colorspace_fragment>
 }`,
   });
-  const mesh = new Mesh(new SphereGeometry(1, 48, 24), m);
+  const mesh = new Mesh(new SphereGeometry(1, 32, 14), m);
   mesh.frustumCulled = false; mesh.renderOrder = -10; mesh.name = 'sky';
   return mesh;
 }
@@ -110,7 +110,8 @@ export function makeSun(day: Day): DirectionalLight {
   const sun = new DirectionalLight(new Color().setRGB(...day.sunColor), day.sunPower);
   sun.castShadow = true; sun.name = 'sun';
   sun.position.set(...day.sun);
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
+  // Small on purpose: the ground casts no shadow, and a larger bias lifts the shadow off the tyres.
+  sun.shadow.bias = -0.00006; sun.shadow.normalBias = 0.012;
   return sun;
 }
 
