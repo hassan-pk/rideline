@@ -114,7 +114,7 @@ def steer(m):
     m.add(N, lathe(W(x, T_TOP + 0.010, f), UP, [(0, 0.0235), (0.006, 0.0235), (0.016, 0.0190), (0.020, 0.0100), (0.021, 0)], m.sg(18, 6)), 'polish', CHROME, both=True)
     for t, h, tint in ((T_LOW, 0.036, srgb('d3d5d7')), (T_TOP, 0.024, srgb('d3d5d7'))):
         out = [(-0.148, 0.045), (-0.138, 0.086), (-0.112, 0.098), (-0.078, 0.086), (-0.045, 0.050), (0.045, 0.050), (0.078, 0.086), (0.112, 0.098), (0.138, 0.086), (0.148, 0.045), (0.112, 0.022), (0.040, -0.036), (-0.040, -0.036), (-0.112, 0.022)]
-        m.add(N, plate(round_poly(out, 0.020, m.sg(5, 1)), W(0, t, 0), (1, 0, 0), FWD, h, 0.005, 1 if m.lod else 2), 'polish', tint)
+        m.add(N, plate(round_poly(out, 0.020, m.sg(3, 1)), W(0, t, 0), (1, 0, 0), FWD, h, 0.005, 1), 'brushed', tint)
         for sx in (1, -1):
             m.add(N, bolt(W(sx * 0.140, t, 0.068), (sx, 0, 0), 0.0045, 0.004), 'polish', STEEL, far=False)
     m.add(N, lathe(W(0, T_TOP + 0.012, 0), UP, [(0, 0.021), (0.006, 0.021), (0.012, 0.016), (0.013, 0)], m.sg(20, 6)), 'polish', CHROME)
@@ -136,7 +136,7 @@ def steer(m):
     # Grips: rubber with polished rings
     L = np.linalg.norm(g1 - g0)
     prof = [(0, 0.0125), (0, 0.0175)]
-    k = 9
+    k = 7
     for i in range(k):
         a, w = 0.004 + (L - 0.006) * i / k, (L - 0.006) / k
         prof += [(a, 0.0168), (a + w * 0.18, 0.0182), (a + w * 0.80, 0.0182)]
@@ -171,9 +171,9 @@ def steer(m):
     for k in (-0.026, 0.026):
         m.add(N, rod(pot + V(0, 0.019, 0) + d * k, pot + V(0, 0.0225, 0) + d * k, 0.003, 7).flipped(), 'polish', STEEL, far=False)
     # Hoses and cables, sweeping down to the neck
-    m.add(N, tube([q * fl for q in (pot - d * 0.034, V(0.300, 1.185, 1.090), V(0.200, 1.130, 1.215), W(0.110, 0.80, 0.105), W(0.050, 0.70, 0.085))] + [W(0.030, 0.60, 0.050), W(0.075, 0.45, 0.034)], 0.0042, 7, 40), 'polish', srgb('8a8c8e'), far=False)
-    m.add(N, tube([pv - d * 0.010, V(0.310, 1.195, 1.080), V(0.205, 1.140, 1.210), W(0.105, 0.82, 0.090), W(0.050, 0.72, 0.020), V(0.060, 0.835, 1.250)], 0.0040, 7, 36), 'coat', HOSE, far=False)
-    m.add(N, tube([(s0 - V(0, 0.018, 0)) * fl, V(-0.330, 1.110, 0.960), V(-0.250, 1.130, 1.110), V(-0.150, 1.060, 1.175), V(-0.070, 0.930, 1.215)], 0.0036, 6, 30), 'coat', HOSE, far=False)
+    m.add(N, tube([q * fl for q in (pot - d * 0.034, V(0.312, 1.158, 1.055), V(0.225, 1.120, 1.165), W(0.100, 0.865, 0.105), W(0.072, 0.76, 0.095), W(0.060, 0.64, 0.110))] + [W(0.020, 0.56, 0.070), W(0.080, 0.44, 0.034)], 0.0042, 7, 40), 'coat', HOSE, far=False)
+    m.add(N, tube([pv - d * 0.010, V(0.310, 1.195, 1.080), V(0.205, 1.140, 1.210), W(0.105, 0.82, 0.090), W(0.050, 0.76, 0.030), W(0.015, 0.70, 0.000)], 0.0040, 7, 36), 'coat', HOSE, far=False)
+    m.add(N, tube([(s0 - V(0, 0.018, 0)) * fl, V(-0.330, 1.110, 0.960), V(-0.250, 1.130, 1.110), V(-0.150, 1.060, 1.175), W(-0.055, 0.78, 0.030), W(-0.015, 0.70, 0.000)], 0.0036, 6, 30), 'coat', HOSE, far=False)
     # Mirrors on slim curved stems
     mirror(m, N, p0)
     # Headlight: a deep polished shell on a stem from the lower yoke
@@ -182,7 +182,8 @@ def steer(m):
     R = 0.088
     shell = [(-0.115, 0), (-0.112, 0.018), (-0.100, 0.040), (-0.075, 0.063), (-0.040, 0.080), (0.0, 0.0865), (0.020, R), (0.022, R + 0.005), (0.032, R + 0.006), (0.038, R + 0.001), (0.038, R - 0.006), (0.030, R - 0.008)]
     m.add(N, lathe(c, ax, shell, m.sg(36, 10)), 'polish', CHROME)
-    m.add(N, lathe(c, ax, [(0.030, R - 0.008), (0.012, 0.064), (-0.012, 0.040), (-0.022, 0.018)], m.sg(32, 8), sharp=60).inside_out(), 'polish', srgb('c9ccd0'), far=False)
+    m.add(N, lathe(c, ax, [(0.030, R - 0.008), (0.012, 0.064), (-0.012, 0.040), (-0.022, 0.018)], m.sg(32, 8), sharp=60).inside_out(), 'brushed', srgb('eceef0'), far=False)
+    m.add(N, lathe(c, ax, [(0.0200, 0.0800), (0.0315, 0.0780), (0.0330, 0.0730), (0.0310, 0.0680), (0.0120, 0.0670)], m.sg(36, 8)), mat='headlight', far=False)
     m.add(N, lathe(c, ax, [(-0.024, 0.0), (-0.020, 0.022), (0.004, 0.020), (0.014, 0.012), (0.016, 0)], m.sg(20, 8), sharp=70) if not m.lod else lathe(c, ax, [(0.030, R - 0.008), (0.034, 0)], 10), mat='headlight')
     m.add(N, lathe(c, ax, [(0.032, R - 0.006), (0.040, 0.070), (0.046, 0.040), (0.048, 0)], m.sg(32, 8), sharp=80), mat='glass', far=False)
     m.add(N, tube([W(0, T_LOW + 0.004, 0.060), W(0, T_LOW + 0.020, 0.120), c - ax * 0.040 - V(0, 0.080, 0)], 0.0130, m.sg(12, 5), m.sg(10, 4)), 'polish', CHROME)
@@ -220,7 +221,7 @@ def mirror(m, N, p0):
     if np.cross(f.v[1] - f.v[0], f.v[2] - f.v[0]) @ n < 0:
         f = f.inside_out()
     m.add(N, f, mat='mirror', both=True)
-    m.add(N, tube([p0 + V(0, 0.015, 0), p0 + V(0.004, 0.055, 0.006), V(0.400, 1.245, 0.965), c - n * 0.026 - V(0, 0.010, 0)], [0.0080, 0.0056, 0.0052, 0.0070], m.sg(9, 4), m.sg(18, 5)), 'polish', CHROME, both=True)
+    m.add(N, tube([p0 + V(0, 0.015, 0), p0 + V(0.004, 0.050, 0.020), V(0.405, 1.215, 1.008), c - n * 0.027 - V(0, 0.006, 0)], [0.0080, 0.0056, 0.0052, 0.0070], m.sg(9, 4), m.sg(18, 5)), 'polish', CHROME, both=True)
 
 
 def bullet(m, node, a, b, facing):
@@ -253,7 +254,7 @@ def cylinder(m, way):
     def E(x, a, b):
         """x across; a up the bore from the crank; b square to it, towards the outside of the V."""
         return CRANK + L * a + Lf * b * way + V(x, 0, 0)
-    seg = m.sg(44, 10)
+    seg = m.sg(40, 10)
     square = lambda t: 1 + 0.045 * math.cos(4 * t + math.pi)
     m.add(N, rbox(E(0, 0.122, 0), (0.142, 0.018, 0.142), 0.006, 1, L, Lf), 'brushed', ALU)
     # Barrel: black, with the edges of the fins turned bright
@@ -267,10 +268,10 @@ def cylinder(m, way):
             a = i * pitch + 0.004
             prof += [(a, ri), (a + 0.0006, ro), (a + th, ro), (a + th + 0.0006, ri)]
         prof += [(fins * pitch, ri)]
-        m.add(N, lathe(E(0, a0, 0), L, prof, seg, hint=(1, 0, 0), sharp=30, wobble=square), 'coat', srgb('2f3134'))
-        for i in range(fins):
-            a = a0 + i * pitch + 0.004
-            m.add(N, lathe(E(0, a, 0), L, [(0.0006, ro - 0.0002), (0.0008, ro + 0.0007), (th - 0.0002, ro + 0.0007), (th, ro - 0.0002)], seg, hint=(1, 0, 0), sharp=30, wobble=square), 'polish', ALU)
+        p = lathe(E(0, a0, 0), L, prof, seg, hint=(1, 0, 0), sharp=30, wobble=square)
+        tip = lambda k: k // seg % 4 == 2  # the outer face of every fin
+        m.add(N, Part(p.v, [f for k, f in enumerate(p.f) if not tip(k)], None, 30), 'coat', srgb('2f3134'))
+        m.add(N, Part(p.v, [f for k, f in enumerate(p.f) if tip(k)], None, 30), 'polish', ALU)
     # Head: deeper fins with cut corners round a black core
     h0 = a0 + fins * pitch
     m.add(N, rbox(E(0, h0 + 0.032, 0), (0.132, 0.068, 0.122), 0.010, 1, L, Lf), 'coat', srgb('2f3134'))
@@ -334,7 +335,7 @@ def engine(m):
 
     # Right side: cam cover, a rounded triangle standing on the crank's circle, with a round cap
     cam = round_poly([(c[2] - 0.108, c[1] + 0.062), (c[2] - 0.092, c[1] - 0.052), (c[2] - 0.030, c[1] - 0.092), (c[2] + 0.040, c[1] - 0.088), (c[2] + 0.094, c[1] - 0.044), (c[2] + 0.108, c[1] + 0.062), (c[2] + 0.060, c[1] + 0.086), (c[2] - 0.060, c[1] + 0.086)], 0.034, m.sg(6, 1))
-    m.add(N, plate(cam, (-0.100, 0, 0), *ZY, 0.044, 0.010, 1 if m.lod else 3), 'polish', srgb('d3d5d7'))
+    m.add(N, plate(cam, (-0.100, 0, 0), *ZY, 0.044, 0.009, 1 if m.lod else 2), 'brushed', srgb('dcdee0'))
     k = np.array([c[2], c[1] + 0.004])
     m.add(N, lathe((-0.120, k[1], k[0]), (-1, 0, 0), [(0, 0.060), (0.006, 0.0600), (0.014, 0.0560), (0.0175, 0.0500), (0.0175, 0.0440), (0.0145, 0.0425), (0.0145, 0.0330), (0.018, 0.0310), (0.0200, 0.0200), (0.0205, 0)], m.sg(40, 10)), 'polish', CHROME)
     if not m.lod:
@@ -346,14 +347,18 @@ def engine(m):
     for z in (0.675, 0.705):
         m.add(N, tube([(-0.108, 0.300, z), (-0.120, 0.330, z - 0.040), (-0.118, 0.400, 0.575), (-0.112, 0.460, 0.480 + (z - 0.675) * 0.6)], 0.0055, 7, 14), 'polish', srgb('9a9c9e'), far=False)
     # Gearbox side cover on the right with the clutch arm's bulge
-    m.add(N, plate(round_poly([(0.450, 0.310), (0.600, 0.310), (0.606, 0.440), (0.450, 0.446)], 0.034, m.sg(5, 1)), (-0.104, 0, 0), *ZY, 0.026, 0.007, 1 if m.lod else 2), 'polish', srgb('c3c5c7'))
+    m.add(N, plate(round_poly([(0.450, 0.310), (0.600, 0.310), (0.606, 0.440), (0.450, 0.446)], 0.034, m.sg(5, 1)), (-0.104, 0, 0), *ZY, 0.026, 0.007, 1), 'brushed', srgb('d0d2d4'))
     m.add(N, lathe((-0.116, 0.378, 0.528), (-1, 0, 0), [(0, 0.044), (0.010, 0.042), (0.016, 0.034), (0.017, 0)], m.sg(26, 8)), 'polish', CHROME)
 
     # Left side: the long primary cover from crank to clutch
     o = capsule((0.800, 0.362), 0.108, (0.520, 0.362), 0.094, m.sg(30, 7))
     m.add(N, plate(o, (0.112, 0, 0), *ZY, 0.044, 0.004, 1), 'cast', LIGHTCAST)
-    m.add(N, plate(o, (0.152, 0, 0), *ZY, 0.040, 0.014, 1 if m.lod else 3), 'polish', srgb('d3d5d7'))
-    m.add(N, plate(capsule((0.800, 0.362), 0.076, (0.520, 0.362), 0.066, m.sg(26, 6)), (0.1735, 0, 0), *ZY, 0.008, 0.003), 'polish', CHROME)
+
+    def crowned(x0, steps):
+        """Layers of the capsule outline, drawn in by `inset` at each height: a softly domed cover."""
+        rings = [[V(x0 + h, y, z) for z, y in capsule((0.800, 0.362), 0.108 - inset, (0.520, 0.362), 0.094 - inset, m.sg(30, 7))] for h, inset in steps]
+        m.add(N, loft(rings, True, 32), 'brushed', srgb('dcdee0'))
+    crowned(0.134, [(0, 0.0), (0.020, 0.0005), (0.029, 0.005), (0.034, 0.014), (0.0335, 0.019), (0.039, 0.0215), (0.044, 0.030), (0.0475, 0.055)] if not m.lod else [(0, 0), (0.03, 0.004), (0.044, 0.03)])
     m.add(N, lathe((0.174, 0.362, 0.520), (1, 0, 0), [(0, 0.058), (0.008, 0.0575), (0.013, 0.053), (0.0145, 0.045), (0.0125, 0.042), (0.0125, 0.030), (0.015, 0.027), (0.016, 0)], m.sg(36, 9)), 'polish', CHROME)
     m.add(N, lathe((0.174, 0.362, 0.800), (1, 0, 0), [(0, 0.066), (0.006, 0.0655), (0.013, 0.060), (0.017, 0.046), (0.018, 0)], m.sg(36, 9)), 'polish', CHROME)
     m.add(N, plate(capsule((0.692, 0.362), 0.026, (0.640, 0.362), 0.026, 8), (0.180, 0, 0), *ZY, 0.006, 0.002), 'polish', srgb('c3c5c7'), far=False)
@@ -364,7 +369,7 @@ def engine(m):
             z, y = q
             near = np.array([min(0.80, max(0.52, z)), 0.362])
             q = q + unit(near - q) * 0.013
-            m.add(N, bolt((0.1695, q[1], q[0]), (1, 0, 0), 0.0048, 0.0045), 'polish', STEEL)
+            m.add(N, bolt((0.1675, q[1], q[0]), (1, 0, 0), 0.0048, 0.0045), 'polish', STEEL)
         for i in range(5):
             a = i * 2 * math.pi / 5
             m.add(N, bolt((0.187, 0.362 + 0.036 * math.cos(a), 0.520 + 0.036 * math.sin(a)), (1, 0, 0), 0.0040, 0.003), 'polish', STEEL)
@@ -428,11 +433,11 @@ def exhaust(m, tops):
     p = Er(-0.078, h0 + 0.026, 0.030)
     pipe(p, unit(V(-1, -0.12, -0.25)), [V(-0.160, 0.575, 0.628), V(-0.200, 0.500, 0.585), V(-0.212, 0.410, 0.500), V(-0.212, 0.358, 0.400), V(-0.212, 0.345, 0.280)], 0.350)
     # Slotted heat shields where the boots and legs come close, and the carrier between both silencers
-    for a, b, r in ((V(x, 0.2485, 0.640), V(x, 0.250, 0.900), 0.0265),):
+    for a, b, r in ((V(x, 0.2485, 0.600), V(x, 0.2500, 0.800), 0.0265),):
         d = unit(b - a)
         rows = [[a + (b - a) * s + V(-math.cos(f) * r, math.sin(f) * r, 0) for f in np.linspace(-1.5, 1.5, 7)] for s in (0, 0.5, 1)]
         m.add(N, panel(rows, m.sg(4, 3), m.sg(14, 4), 0.002, 0.004, towards=X_RIGHT), 'polish', CHROME, far=False)
-        for s in np.linspace(0.12, 0.88, 9):
+        for s in np.linspace(0.12, 0.88, 7):
             m.add(N, rbox(a + (b - a) * s + V(-r - 0.0022, 0, 0), (0.0015, 0.018, 0.007), 0, 1, (0, 1, 0), (0, 0, 1)), 'coat', srgb('0c0c0d'), far=False)
     m.add(N, rbox((-0.170, 0.300, 0.230), (0.014, 0.130, 0.036), 0.004, 1), 'polish', srgb('c3c5c7'))
     m.add(N, tube([(-0.108, 0.300, 0.440), (-0.166, 0.300, 0.400), (-0.170, 0.300, 0.236)], 0.0095, m.sg(9, 4), m.sg(8, 3)), 'gloss', BLACKG)
@@ -452,18 +457,23 @@ def chassis(m):
     m.add(N, tube([(-0.112, 0.192, 0.985), (0.112, 0.192, 0.985)], 0.0140, s), 'gloss', BLACKG)
     m.add(N, tube([(-0.112, 0.192, 0.500), (0.112, 0.192, 0.500)], 0.0140, s), 'gloss', BLACKG)
     # Engine mounts
-    m.add(N, plate(round_poly([(0.890, 0.300), (1.040, 0.250), (1.060, 0.300), (0.900, 0.370)], 0.014, 2), (0.060, 0, 0), *ZY, 0.010, 0.002), 'polish', srgb('c3c5c7'), both=True)
+    m.add(N, plate(round_poly([(0.880, 0.262), (1.024, 0.222), (1.036, 0.252), (0.905, 0.318)], 0.012, 2), (0.086, 0, 0), *ZY, 0.010, 0.002), 'brushed', srgb('c3c5c7'), both=True)
     m.add(N, plate(round_poly([(-0.030, -0.045), (0.030, -0.045), (0.022, 0.050), (-0.022, 0.050)], 0.010, 2), (0.040, 0.748, 0.790), *ZY, 0.008, 0.002), 'polish', srgb('c3c5c7'), far=False)
     # Pivot bosses
     m.add(N, lathe(PIVOT + V(0.108, 0, 0), (1, 0, 0), [(0, 0.030), (0.020, 0.030), (0.024, 0.026), (0.024, 0.015), (0.029, 0.013), (0.029, 0)], m.sg(20, 7)), 'polish', srgb('c3c5c7'), both=True)
     # Forward foot controls: bracket, peg, pedal, linkage
     p = V(0.210, 0.344, 1.160)
-    m.add(N, plate(round_poly([(1.040, 0.300), (1.085, 0.440), (1.110, 0.440), (1.190, 0.365), (1.190, 0.322), (1.140, 0.300)], 0.018, m.sg(4, 1)), (0.124, 0, 0), *ZY, 0.014, 0.003), 'polish', srgb('c3c5c7'), both=True)
+    A, B = V(0.1035, 0.420, 1.107), V(0.1095, 0.300, 1.050)
+    ud = unit(A - B)
+    m.add(N, tube([A - ud * 0.040, A - ud * 0.082], 0.0225, m.sg(16, 6)), 'brushed', srgb('d0d2d4'), both=True)
+    arm = [(1.070, 0.338), (1.074, 0.398), (1.100, 0.402), (1.130, 0.372), (1.176, 0.362), (1.182, 0.330), (1.150, 0.324), (1.110, 0.322)]
+    m.add(N, holed(round_poly(arm, 0.014, m.sg(3, 1)), [] if m.lod else [ring2d(0.0095, 10, 1.096, 0.362), ring2d(0.0065, 8, 1.128, 0.346)], (0.128, 0, 0), *ZY, 0.012), 'brushed', srgb('d0d2d4'), both=True)
+    m.add(N, bolt((0.134, 0.386, 1.086), (1, 0, 0), 0.0055, 0.005), 'polish', STEEL, both=True, far=False)
     m.add(N, lathe(p - V(0.082, 0, 0), (1, 0, 0), [(0, 0.012), (0.018, 0.012), (0.022, 0.0165), (0.030, 0.0165), (0.032, 0.013)], m.sg(16, 6)), 'polish', CHROME, both=True)
     prof = [(-0.052, 0.013)]
-    for i in range(5):
-        a = -0.050 + i * 0.020
-        prof += [(a, 0.0145), (a + 0.003, 0.0170), (a + 0.014, 0.0170), (a + 0.0165, 0.0145)]
+    for i in range(4):
+        a = -0.050 + i * 0.025
+        prof += [(a, 0.0145), (a + 0.003, 0.0170), (a + 0.021, 0.0170)]
     prof += [(0.052, 0.0145)]
     m.add(N, lathe(p, (1, 0, 0), prof if not m.lod else [(-0.05, 0.0165), (0.052, 0.0165)], m.sg(20, 6)), 'rubber', srgb('242526'), both=True)
     m.add(N, lathe(p + V(0.052, 0, 0), (1, 0, 0), [(0, 0.0150), (0.0, 0.0185), (0.005, 0.0185), (0.012, 0.0130), (0.013, 0)], m.sg(18, 6)), 'polish', CHROME, both=True)
@@ -538,15 +548,15 @@ def swingarm(m):
 def tank(m):
     N = 'frame'
     sec = [  # z, half width, top, bottom, height of the widest place (0 bottom .. 1 top)
-        (1.180, 0.046, 0.900, 0.822, 0.45), (1.150, 0.078, 0.921, 0.796, 0.45), (1.090, 0.114, 0.940, 0.770, 0.42), (1.000, 0.137, 0.948, 0.752, 0.40), (0.900, 0.142, 0.935, 0.742, 0.38),
-        (0.780, 0.129, 0.899, 0.731, 0.37), (0.660, 0.103, 0.846, 0.715, 0.38), (0.560, 0.072, 0.790, 0.699, 0.40), (0.490, 0.040, 0.747, 0.690, 0.45)]
+        (1.180, 0.046, 0.900, 0.822, 0.45), (1.150, 0.078, 0.921, 0.796, 0.45), (1.090, 0.114, 0.940, 0.760, 0.42), (1.000, 0.137, 0.948, 0.738, 0.40), (0.900, 0.142, 0.935, 0.729, 0.38),
+        (0.780, 0.129, 0.899, 0.722, 0.37), (0.660, 0.103, 0.846, 0.710, 0.38), (0.560, 0.072, 0.790, 0.699, 0.40), (0.490, 0.040, 0.747, 0.690, 0.45)]
     rows = []
     for z, w, top, bot, mid in sec:
         h = top - bot
         half = [(0, 1.0), (0.34, 0.965), (0.66, 0.855), (0.90, 0.660), (1.0, mid), (0.94, 0.17), (0.74, 0.02)]
         pts = [V(a * w, bot + b * h, z) for a, b in half]
         rows.append([p * V(-1, 1, 1) for p in reversed(pts[1:])] + pts)
-    m.add(N, panel(rows, m.sg(42, 9), m.sg(46, 11), 0.004, 0.016, towards=(0, 1, 0), sharp=70), mat='paint')
+    m.add(N, panel(rows, m.sg(40, 9), m.sg(40, 11), 0.004, 0.016, towards=(0, 1, 0), sharp=70), mat='paint')
     # Close both ends with small domes, so that the drop has no open mouth
     S = surface(rows, 42, 46)
     for ring, k in ((S[0], 0.018), (S[-1], -0.014)):
@@ -555,7 +565,8 @@ def tank(m):
         g = np.array([ring, r2, np.repeat((c + V(0, 0, k * 0.2))[None], len(ring), 0)])
         g = g[:, ::(6 if m.lod else 3)]
         m.add(N, panel(g, raw=True, thick=0, towards=(0, 0, np.sign(k)), sharp=80), mat='paint')
-    m.add(N, rbox((0, 0.735, 0.850), (0.150, 0.030, 0.560), 0.010, 1, (0, 1, -0.12), (0, 0.12, 1)), 'coat', BLACK)
+    under = [[V(x * w * 0.73, bot + 0.007 + 0.022 * (1 - x * x), z) for x in (-1, -0.5, 0, 0.5, 1)] for z, w, top, bot, mid in sec]
+    m.add(N, panel(under, m.sg(14, 5), m.sg(9, 4), 0, 0, towards=(0, -1, 0)), 'coat', BLACK)
     # Polished strip along the top with the filler cap
     top = surface(rows, 81, 47)[:, 23]
     at = lambda z: V(0, np.interp(z, top[::-1, 2], top[::-1, 1]), z)
@@ -590,6 +601,11 @@ def seat(m):
         side = abs(p[0]) + max(0.0, np.interp(p[2], zs, ys) - p[1] - 0.008) * 0.85
         return ((p[2] - z0) / (z1 - z0), 1 - (math.copysign(side, p[0]) - x0) / (x1 - x0))
     m.add(N, panel(rows, m.sg(46, 10), m.sg(30, 9), 0.005, 0.020, towards=(0, 1, 0), sharp=75), mat='seat', uv=uv)
+    # Its rear end is upholstered too: a shallow bulge from the last arch down to the pan
+    e = np.array(rows[-1])
+    low = e[0][1]
+    end = [[V(p[0] * (1 - 0.06 * t), low + (p[1] - low) * (1 - t), p[2] - 0.012 * math.sin(math.pi * min(1, t * 0.75 + 0.05))) for p in e] for t in (0, 0.25, 0.55, 1)]
+    m.add(N, panel(end, m.sg(8, 3), m.sg(30, 9), 0, 0, towards=(0, 0, -1), sharp=75), mat='seat', uv=lambda p: (0.03 + (p[1] - low) * 0.6, 0.5 + p[0] * 2))
     # Pan under it and the rear support down to the crossbar
     rows = [[V(x * w * 0.93, y - d - 0.010 - 0.010 * (1 - x * x), z) for x in (-1, -0.5, 0, 0.5, 1)] for z, w, y, d in st]
     m.add(N, panel(rows, m.sg(16, 5), m.sg(8, 4), 0.003, 0.004, towards=(0, -1, 0)), 'gloss', BLACKG)

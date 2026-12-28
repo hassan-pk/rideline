@@ -59,4 +59,4 @@ def seat(out):
     base = base + thread * 1.6
     tone = np.clip(base[..., None] * np.array([0.205, 0.150, 0.120]) * 1.05, 0, 1)  # dark brown leather
     save(tone * 255, f'{out}/seat_base.jpg', 88)
-    save(normal_map(hgt, 0.8), f'{out}/seat_normal.jpg', 86)
+    save(normal_map(hgt, 0.8), f'{out}/seat_normal.jpg', 76)

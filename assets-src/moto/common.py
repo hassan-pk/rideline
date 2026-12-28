@@ -94,8 +94,8 @@ def wheel(m, node, c, R, half, rim_r, rim_half, front, tread_kind='block', spoke
         m.add(node, t, 'rubber', srgb('303031'))
     # Rim: a hollow section with a lip on both sides.
     h, r = rim_half, rim_r
-    prof = [(-h, r + 0.008), (-h - 0.003, r + 0.005), (-h - 0.002, r - 0.003), (-h + 0.008, r - 0.007), (-h * 0.45, r - 0.016), (-h * 0.25, r - 0.021),
-            (h * 0.25, r - 0.021), (h * 0.45, r - 0.016), (h - 0.008, r - 0.007), (h + 0.002, r - 0.003), (h + 0.003, r + 0.005), (h, r + 0.008)]
+    prof = [(-h - 0.003, r + 0.006), (-h - 0.002, r - 0.003), (-h + 0.008, r - 0.007), (-h * 0.45, r - 0.016), (-h * 0.25, r - 0.021),
+            (h * 0.25, r - 0.021), (h * 0.45, r - 0.016), (h - 0.008, r - 0.007), (h + 0.002, r - 0.003), (h + 0.003, r + 0.006)]
     m.add(node, lathe(c, (1, 0, 0), prof, m.sg(72, 20), sharp=50), *rim_look)
     # Hub with a flange on each side.
     fl = 0.040 if front else 0.052
@@ -111,11 +111,11 @@ def wheel(m, node, c, R, half, rim_r, rim_half, front, tread_kind='block', spoke
         a0 = a1 + lean * 0.62
         p0 = c + V(side * fl, 0.043 * math.cos(a0), 0.043 * math.sin(a0))
         p1 = c + V(side * h * 0.22, (r - 0.019) * math.cos(a1), (r - 0.019) * math.sin(a1))
-        sp = tube([p0, p1], 0.0030 if m.lod else 0.0021, 3 if m.lod else 5, caps=False)
+        sp = tube([p0, p1], 0.0030 if m.lod else 0.0021, 3 if m.lod else 4, caps=False)
         m.add(node, sp, 'polish', spoke_look)
         if not m.lod:
             d = unit(p1 - p0)
-            m.add(node, tube([p1 - d * 0.016, p1 + d * 0.002], 0.0034, 5, caps=False), 'brushed', ALU)
+            m.add(node, tube([p1 - d * 0.016, p1 + d * 0.002], 0.0034, 4, caps=False), 'brushed', ALU)
     # Valve
     m.add(node, rod(c + V(0.004, 0, r - 0.019), c + V(0.012, 0, r - 0.055), 0.003, 6), 'coat', BLACK, far=False)
 

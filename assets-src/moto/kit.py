@@ -218,6 +218,7 @@ def volume(p):
 
 def tube(path, r, seg=10, n=None, caps=True, flat=1.0, hint=(0, 1, 0), sharp=40, chord=True):
     """A round (or flattened) bar along a smooth path. r: one number, or one per path point."""
+    sharp = max(sharp, min(80, 360 / seg + 8))  # few sides must still read as round
     p = np.asarray(path, float)
     rr = np.full(len(p), r, float) if np.isscalar(r) else np.asarray(r, float)
     if n:
@@ -408,7 +409,7 @@ def ring2d(r, n, cx=0, cy=0, start=0, wave=0, waves=0):
 def bolt(pos, axis, r=0.005, h=0.004, washer=False):
     """Hexagon head with a flange."""
     prof = [(0, r * 1.45), (h * 0.3, r * 1.4), (h * 0.3, r)] if washer else [(0, r)]
-    return lathe(pos, axis, prof + [(h * 0.85, r), (h, r * 0.82), (h, 0)], 6)
+    return lathe(pos, axis, prof + [(h, r * 0.92), (h, 0)], 6)
 
 
 # ---------- shading ----------
