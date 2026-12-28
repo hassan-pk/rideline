@@ -27,17 +27,24 @@ Recordings only. Every one is **CC0 1.0** (https://creativecommons.org/publicdom
 - The names of the recordings are those of their authors and are kept only as the proof of origin; the game does not use them.
 - `tools/audio/fetch.py` downloads the recordings, `tools/audio/build.py` makes every file again (exact seconds, filters, revs stand there), `measure.py` checks them.
 
-All: made mono, 44.1 kHz, rumble filtered out, brought to one loudness, mp3.
+All: made mono, 44.1 kHz, rumble filtered out, brought to one loudness, mp3. Folders: `shared` (road, wind, falls), one for each bike.
 
 | File | Recording | Author | Source | What was done |
 |---|---|---|---|---|
-| `engine_1000` | VtwinMotorcyclePullUp-Away.wav | CussinSailor | https://freesound.org/people/CussinSailor/sounds/420464/ | 9.6 to 14.45 s, idle; made even, looped, tone |
-| `engine_off_2150`, `engine_off_3200` | the same | CussinSailor | the same | 18.55 to 20.0 s and 5.55 to 6.3 s, closing throttle; made even, put together from pieces of whole cycles, tone |
-| `engine_1450`, `engine_2150` | VEHMoto_Harley Davidson motorcycle start and away | USC / Sunset Editorial | SSE VEHICLES/MOTORCYCLE | 111.6 to 115.9 s and 105.2 to 108.4 s; made even, neighbouring cycles mixed against wind noise, looped, tone |
-| `engine_start` | the same | USC / Sunset Editorial | the same | 2.12 to 4.9 s, faded out |
-| `engine_3200`, `engine_4300`, `engine_5300`, `engine_off_4700` | VEHMoto_Motorcycle start and ride away; comes back; | USC / Sunset Editorial | SSE VEHICLES/MOTORCYCLE | 11.6 to 13.5, 34.5 to 35.9, 36.2 to 37.55, 37.7 to 38.6 s; made even, pieces of whole cycles, tone |
-| `engine_stop` | Motorcycle Kickstart and Rev | bone666138 | https://freesound.org/people/bone666138/sounds/202809/ | 12.62 to 13.85 s, slowed to 78 % |
-| `gear_clunk` | VEHMisc_Car gear shift lever | USC / Sunset Editorial | SSE VEHICLES/MISC | 5.42 to 5.72 s, slowed to 80 % |
+| `cruiser/pull_1100` | Motorcycle Ducati Monster.wav | akoros | https://freesound.org/people/akoros/sounds/338121/ | 0.02 to 1.42 s, idle; put together from pieces of whole cycles, tone |
+| `cruiser/pull_1700` | Lenznbua Motorbike single 3.mp3 | lenznbua | https://freesound.org/people/lenznbua/sounds/412436/ | 2 to 9 s; made even, neighbouring cycles mixed against noise, looped, slowed 11 %, tone |
+| `cruiser/pull_2300`, `cruiser/coast_2300` | Lenznbua Motorbike single 2.mp3 | lenznbua | https://freesound.org/people/lenznbua/sounds/412437/ | 5.6 to 11.2 and 0.1 to 2.4 s; made even, looped, tone |
+| `cruiser/pull_3300`, `cruiser/pull_4400`, `cruiser/coast_3100`, `cruiser/coast_3900` | Lenznbua Motorbike multi 3.mp3 | lenznbua | https://freesound.org/people/lenznbua/sounds/412432/ | 8.0 to 9.75, 9.6 to 11.4, 2.0 to 4.65, 0.2 to 2.0 s; the same |
+| `cruiser/pull_5700`, `cruiser/pull_7000`, `cruiser/coast_5600` | Lenznbua Motorbike single 1.mp3 | lenznbua | https://freesound.org/people/lenznbua/sounds/412431/ | 6.25 to 7.45, 4.2 to 5.5, 5.58 to 6.1 s; the same |
+| `cruiser/start` | Motorcycle Start Engine.wav; Motorcycle Ducati Monster.wav | spenceomatic; akoros | https://freesound.org/people/spenceomatic/sounds/119774/ ; 338121 | the starter 0.52 to 1.5 s, then the V-twin 1.44 to 2.62 s |
+| `cruiser/stop` | Ducati monster 5.wav | akoros | https://freesound.org/people/akoros/sounds/338125/ | 4.55 to 5.62 s |
+| `chopper/pull_1000` | VtwinMotorcyclePullUp-Away.wav | CussinSailor | https://freesound.org/people/CussinSailor/sounds/420464/ | 9.6 to 14.45 s, idle; made even, looped, tone |
+| `chopper/coast_2150`, `chopper/coast_3200` | the same | CussinSailor | the same | 18.55 to 20.0 s and 5.55 to 6.3 s, closing throttle; made even, put together from pieces of whole cycles, tone |
+| `chopper/pull_1450`, `chopper/pull_2150` | VEHMoto_Harley Davidson motorcycle start and away | USC / Sunset Editorial | SSE VEHICLES/MOTORCYCLE | 111.6 to 115.9 s and 105.2 to 108.4 s; made even, neighbouring cycles mixed against wind noise, looped, tone |
+| `chopper/start` | the same | USC / Sunset Editorial | the same | 2.12 to 4.9 s, faded out |
+| `chopper/pull_3200`, `chopper/pull_4300`, `chopper/pull_5300`, `chopper/coast_4700` | VEHMoto_Motorcycle start and ride away; comes back; | USC / Sunset Editorial | SSE VEHICLES/MOTORCYCLE | 11.6 to 13.5, 34.5 to 35.9, 36.2 to 37.55, 37.7 to 38.6 s; made even, pieces of whole cycles, tone |
+| `chopper/stop` | Motorcycle Kickstart and Rev | bone666138 | https://freesound.org/people/bone666138/sounds/202809/ | 12.62 to 13.85 s, slowed to 78 % |
+| `chopper/gear`, `cruiser/gear` | VEHMisc_Car gear shift lever | USC / Sunset Editorial | SSE VEHICLES/MISC | 5.42 to 5.72 s, for the chopper slowed to 80 % |
 | `chassis_clunk` | VEHMoto_Motorcycle in slow and stop | USC / Sunset Editorial | SSE VEHICLES/MOTORCYCLE | 15.43 to 15.62 s, slowed to 80 % |
 | `pop_1`, `pop_2`, `pop_3` | S012_Engine_Backfire_Mono.wav | Pól | https://freesound.org/s/385935/ | one bang, slowed, dulled, `pop_3` twice in a row |
 | `tyre_asphalt` | VEHInt_Steady car driving; Could be interior or | USC / Sunset Editorial | SSE VEHICLES/INTERIOR | 34 to 44 s, looped |

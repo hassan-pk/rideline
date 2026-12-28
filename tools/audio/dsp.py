@@ -66,14 +66,21 @@ def straighten(x, t0, anchors, rpm, tol=.1, passes=4):
         phase = np.maximum.accumulate(phase - np.interp(phase, np.arange(n) + .5, lag))
     return warp(x, phase, P), P, (f.min() * 120, f.max() * 120)
 
-def likeness(x, lag):
-    """Autocorrelation of the engine band at one lag, -1..1."""
-    y = sosfiltfilt(butter(3, [45, 900], 'band', fs=SR, output='sos'), x); d = int(round(lag)); return float(np.dot(y[d:], y[:-d]) / np.sqrt((y[d:] ** 2).sum() * (y[:-d] ** 2).sum()))
+def engine_band(x): return sosfiltfilt(butter(3, [45, 900], 'band', fs=SR, output='sos'), x)
+def likeness(x, lag, done=False):
+    """Autocorrelation of the engine band at one lag, -1..1. done: x is already filtered."""
+    y = x if done else engine_band(x); d = int(round(lag)); return float(np.dot(y[d:], y[:-d]) / np.sqrt((y[d:] ** 2).sum() * (y[:-d] ** 2).sum()))
 
 def flatten(x, seconds):
     """Even out slow changes of level."""
     n = 64; m = len(x) // n; p = (x[:m * n] ** 2).reshape(m, n).mean(1); e = np.sqrt(gaussian_filter1d(p, seconds * SR / n, mode='nearest') + 1e-12)
     e = np.interp(np.arange(len(x)), (np.arange(m) + .5) * n, e); return x * e.mean() / e
+
+def even(x, seconds):
+    """Even out level and tone colour: a passing bike is dull far away and bright close by. Four bands, each flattened by itself; before that they add up to exactly the sound."""
+    parts = []; rest = x
+    for hz in 4000, 1500, 400: l = low(rest, hz); parts.append(rest - l); rest = l
+    return sum(flatten(p, seconds) for p in [*parts, rest])
 
 def close_loop(x, n, fade):
     """n samples that repeat without a seam: the sound after the end melts into the start. The curve allows for how alike the two are, so the level stays."""

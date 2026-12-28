@@ -1,5 +1,5 @@
 // What should be heard for a given state of the ride. Pure arithmetic, no Web Audio: the Node tests run it.
-import type { ClipName } from './table.ts';
+import type { SoundSet } from './table.ts';
 
 export type Surface = 'asphalt' | 'wet' | 'gravel' | 'dirt' | 'grass' | 'rock';
 export interface RideState {
@@ -15,33 +15,35 @@ export interface RideState {
   engineOn: boolean;
 }
 
-/** The engine loops. Pulling uses the first row, a closed throttle the second; both begin with the same two, there the difference is only level and tone. */
-export const ENGINE = ['engine_1000', 'engine_1450', 'engine_2150', 'engine_3200', 'engine_4300', 'engine_5300', 'engine_off_2150', 'engine_off_3200', 'engine_off_4700'] as const satisfies readonly ClipName[];
-/** Revs of each loop (table.ts holds the same to a tenth). */
-export const ENGINE_RPM = [1000, 1450, 2150, 3200, 4300, 5300, 2150, 3200, 4700];
-const PULL = [0, 1, 2, 3, 4, 5], COAST = [0, 1, 6, 7, 8];
 /** Neighbours melt only in the middle third of the way (in pitch) between them, so that no loop has to be bent far while it is heard. */
 const ZONE = 0.35;
 
 const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 const smooth = (x: number, a: number, b: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
-function addRow(row: readonly number[], rpm: number, power: number, out: Float32Array | number[]): void {
+/** The engine loops of one bike, ready for the mixer. The two rows (engine working, throttle closed) hold places in `names`; a loop may stand in both. */
+export interface EngineMix { idle: number; redline: number; tone: number; names: string[]; rpm: number[]; pull: number[]; coast: number[] }
+export function engineMix(set: SoundSet): EngineMix {
+  const names = [...new Set([...set.pull, ...set.coast])], place = (n: string) => names.indexOf(n);
+  return { idle: set.idle, redline: set.redline, tone: set.tone, names, rpm: names.map(n => set.clips[n].rpm!), pull: set.pull.map(place), coast: set.coast.map(place) };
+}
+
+function addRow(m: EngineMix, row: readonly number[], rpm: number, power: number, out: Float32Array): void {
   let i = 0;
-  while (i < row.length - 2 && rpm > ENGINE_RPM[row[i + 1]]) i++;
-  const a = ENGINE_RPM[row[i]], b = ENGINE_RPM[row[i + 1]];
+  while (i < row.length - 2 && rpm > m.rpm[row[i + 1]]) i++;
+  const a = m.rpm[row[i]], b = m.rpm[row[i + 1]];
   const t = clamp((Math.log(rpm / a) / Math.log(b / a) - 0.5) / ZONE + 0.5), s = Math.sin(t * Math.PI / 2) ** 2;
   out[row[i]] += power * (1 - s); out[row[i + 1]] += power * s;
 }
 
-/** Gain of every engine loop for these revs; the squares add up to 1. load -1..1 moves between the two rows. Playback speed of loop i is `bend(i, rpm)`. */
-export function engineGains(rpm: number, load: number, out: Float32Array | number[]): void {
-  for (let i = 0; i < ENGINE.length; i++) out[i] = 0;
-  const pull = smooth(load, -0.45, 0.15), r = clamp(rpm, 300, 9000);
-  addRow(PULL, r, pull, out); addRow(COAST, r, 1 - pull, out);
-  for (let i = 0; i < ENGINE.length; i++) out[i] = Math.sqrt(out[i]);
+/** Gain of every engine loop for these revs; the squares add up to 1. load -1..1 moves between the two rows. Playback speed of loop i is `bend(m, i, rpm)`. */
+export function engineGains(m: EngineMix, rpm: number, load: number, out: Float32Array): void {
+  out.fill(0);
+  const pull = smooth(load, -0.45, 0.15), r = clamp(rpm, 300, 12000);
+  addRow(m, m.pull, r, pull, out); addRow(m, m.coast, r, 1 - pull, out);
+  for (let i = 0; i < out.length; i++) out[i] = Math.sqrt(out[i]);
 }
-export const bend = (i: number, rpm: number) => clamp(rpm / ENGINE_RPM[i], 0.7, 1.35);
+export const bend = (m: EngineMix, i: number, rpm: number) => clamp(rpm / m.rpm[i], 0.7, 1.4);
 
 export interface Levels {
   engine: number; /** Hz */ engineTone: number;
@@ -56,11 +58,11 @@ const GROUND: Record<Surface, readonly [number, number, number, number, number]>
 };
 
 /** Levels (as gain) and playback speeds for everything but the choice of the engine loops. */
-export function rideLevels(s: RideState, out: Levels): Levels {
-  const revs = clamp((s.rpm - 900) / 4600), gas = clamp(s.throttle), v = Math.max(0, s.speed), g = GROUND[s.surface], slip = clamp(s.slip), lying = clamp(s.sliding);
+export function rideLevels(m: Pick<EngineMix, 'idle' | 'redline' | 'tone'>, s: RideState, out: Levels): Levels {
+  const revs = clamp((s.rpm - m.idle) / (m.redline - m.idle)), gas = clamp(s.throttle), v = Math.max(0, s.speed), g = GROUND[s.surface], slip = clamp(s.slip), lying = clamp(s.sliding);
   // The loops are all equally loud; the bike gets louder with revs and much louder with the throttle.
   out.engine = s.engineOn ? (0.85 + 0.3 * revs + gas * (0.35 + 0.4 * revs)) * (s.firstPerson ? 0.85 : 1) : 0;
-  out.engineTone = 1100 * 2 ** (1.1 * revs + gas * (2.1 - 0.4 * revs)) * (s.firstPerson ? 0.55 : 1);
+  out.engineTone = 1100 * m.tone * 2 ** (1.1 * revs + gas * (2.1 - 0.4 * revs)) * (s.firstPerson ? 0.55 : 1);
   const touch = s.airborne ? 0 : 1 - 0.8 * lying, roll = clamp(v / 32) ** 0.8 * touch, loose = 1 + 1.2 * slip;
   out.asphalt = 0.75 * roll * g[0]; out.wet = 0.8 * roll * g[1] * (1 + 0.5 * slip); out.gravel = clamp(0.95 * roll * g[2] * loose + 0.25 * g[2] * slip * touch, 0, 1.4);
   out.skid = 0.9 * smooth(slip, 0.12, 0.9) * g[3] * touch * (0.4 + 0.6 * clamp(v / 6));
