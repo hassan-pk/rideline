@@ -304,7 +304,7 @@ export class Plants {
   paint(renderer: WebGLRenderer): void { this.pictures.draw(renderer); this.dirty = true; }
 
   setQuality(q: 0 | 1 | 2): void {
-    this.reach = [{ near: 22, middle: 75, grass: 24, density: 130 }, { near: 36, middle: 135, grass: 38, density: 330 }, { near: 55, middle: 170, grass: 50, density: 400 }][q];
+    this.reach = [{ near: 14, middle: 60, grass: 22, density: 130 }, { near: 36, middle: 135, grass: 38, density: 330 }, { near: 42, middle: 150, grass: 50, density: 400 }][q];
     this.cells.clear(); this.dirty = true;
   }
 

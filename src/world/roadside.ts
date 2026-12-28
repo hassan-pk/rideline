@@ -5,36 +5,40 @@ import type { Pictures } from './materials.ts';
 import { RAIL_TOP, WALL_TOP } from './obstacles.ts';
 import { beside, RAIL_OUT, random, WALL_OUT, WALL_THICK, type Placement } from './placement.ts';
 import { road } from './road.ts';
-import { Builder } from './terrain.ts';
+import { Builder, Pieces } from './terrain.ts';
 
 const hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 'dirt' };
 
-export function buildAsphalt(ground: Ground, material: Material): Group {
+export function buildAsphalt(ground: Ground, material: Material, pieces = new Pieces()): Group {
   const group = new Group(); group.name = 'road';
   const { main, pad } = road, LEN = 202;
-  const across = [-1, -0.94, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 0.94, 1], w = across.length;
   // The markings repeat every 26 m; stretch them a little so that the loop closes without a seam.
   const along = (Math.round(main.length / 26) * 26) / main.length;
-  const done = (b: Builder, name: string) => {
+  const done = (b: Builder, name: string): Mesh => {
     const m = new Mesh(b.geometry(), material);
     m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = name;
     group.add(m);
+    return m;
   };
   for (let from = 0; from < main.count; from += LEN) {
-    const to = Math.min(main.count, from + LEN), b = new Builder();
-    let rows = 0;
-    for (let i = from; ;) {
-      for (const a of across) {
-        const o = a * main.half[i], x = main.px[i] + main.tz[i] * o, z = main.pz[i] - main.tx[i] * o;
-        ground.sample(x, z, hit);
-        b.vertex(x, hit.y, z, hit.nx, hit.ny, hit.nz);
-        b.put('lane', false, 0.5 + a / 2, i * main.step * along, 0);
+    const to = Math.min(main.count, from + LEN);
+    const make = (across: number[], skip: number): Builder => {
+      const b = new Builder(), w = across.length;
+      let rows = 0;
+      for (let i = from; ;) {
+        for (const a of across) {
+          const o = a * main.half[i], x = main.px[i] + main.tz[i] * o, z = main.pz[i] - main.tx[i] * o;
+          ground.sample(x, z, hit);
+          b.vertex(x, hit.y, z, hit.nx, hit.ny, hit.nz);
+          b.put('lane', false, 0.5 + a / 2, i * main.step * along, 0);
+        }
+        if (rows++) for (let a = 0; a < w - 1; a++) { const q = (rows - 1) * w + a, l = q - w; b.quad(l, q, q + 1, l + 1); }
+        if (i >= to) break;
+        i = Math.min(to, i + main.stride(i) * skip);
       }
-      if (rows++) for (let a = 0; a < w - 1; a++) { const q = (rows - 1) * w + a, l = q - w; b.quad(l, q, q + 1, l + 1); }
-      if (i >= to) break;
-      i = Math.min(to, i + main.stride(i));
-    }
-    done(b, 'asphalt');
+      return b;
+    };
+    pieces.add(done(make([-1, -0.94, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 0.94, 1], 1), 'asphalt'), done(make([-1, 0, 1], 3), 'asphalt far'));
   }
   const b = new Builder(), nx = 12, nz = 18;
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {

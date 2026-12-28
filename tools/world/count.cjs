@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   await p.waitForFunction(() => document.title === 'ready', null, { timeout: 90000 });
   const rows = await p.evaluate(async () => {
     const out = [];
-    for (let s = 0; s < 2614; s += 65) { const r = await window.shot({ s: String(s), o: '1.6', h: '1.55', look: '25' }); out.push([s, r.calls, r.triangles]); }
+    for (let s = 0; s < 2614; s += 130) { const r = await window.shot({ s: String(s), o: '1.6', h: '1.55', look: '25' }); out.push([s, r.calls, r.triangles]); }
     return out;
   });
   const max = (i) => rows.reduce((a, r) => (r[i] > a[i] ? r : a));

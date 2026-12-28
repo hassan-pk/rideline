@@ -1,0 +1,28 @@
+{
+  "freesound": {
+    "note": "FSD50K, the data set the Freesound team made of its clips; licence of each clip read in its metadata (dev/eval_clips_info_FSD50K.json)",
+    "url": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/clips/{part}/{id}.wav",
+    "clips": {
+      "420464": "dev", "202809": "eval", "385935": "dev", "396489": "eval", "97605": "eval",
+      "135447": "eval", "244296": "dev", "414763": "dev", "406618": "eval"
+    }
+  },
+  "archive": {
+    "note": "Sunset Editorial / USC sound effects library on archive.org, CC0 1.0 for each collection",
+    "url": "https://archive.org/download/{path}",
+    "clips": {
+      "onboard": "SSE_Library_VEHICLES/MOTORCYCLE/VEHMoto_Harley Davidson motorcycle start and away_CS_USC.wav",
+      "ride": "SSE_Library_VEHICLES/MOTORCYCLE/VEHMoto_Motorcycle start and ride away; comes back;_CS_USC.wav",
+      "arrive": "SSE_Library_VEHICLES/MOTORCYCLE/VEHMoto_Motorcycle in slow and stop_CS_USC.wav",
+      "lever": "SSE_Library_VEHICLES/MISC/VEHMisc_Car gear shift lever_CS_USC.wav",
+      "inside": "SSE_Library_VEHICLES/INTERIOR/VEHInt_Steady car driving; Could be interior or_CS_USC.wav",
+      "skids": "SSE_Library_VEHICLES/SKID/VEHSkid_Big optical car skids_CS_USC.wav",
+      "belly": "SSE_Library_METAL/MOVEMENT/METLMvmt_Car skids on its belly on cement; foley_CS_USC.wav",
+      "foley": "SSE_Library_METAL/CRASH & DEBRIS/METLCrsh_Two cars crash foley; good metallic bump_CS_USC.wav",
+      "fender": "SSE_Library_METAL/IMPACT/METLImpt_Car crash sweetener; sideswiping fender_CS_USC.wav",
+      "hood": "SSE_Library_METAL/IMPACT/METLImpt_Man falling on car hood; foley_CS_USC.wav",
+      "prairie": "SSE_Library_WIND/GENERAL/WIND_Jim Cook?s wind; bluster; prairie wind_CS_USC.wav",
+      "stream": "SSE_Library_WATER/FLOW/WATRFlow_Mountain stream gurgling and splashing_CS_USC.wav"
+    }
+  }
+}

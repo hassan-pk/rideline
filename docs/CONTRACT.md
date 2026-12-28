@@ -12,15 +12,19 @@ Metres. **Y up, +Z is forward, +X is the rider's left** (right-handed). glTF fil
 Origin of the bike: on the ground, straight below the **rear axle**. The bike stands upright, suspension at rest (rider on it), steering straight.
 
 ## The bike: `public/models/bike.glb`
-A mid-size **adventure touring** motorcycle (think 650 to 800 cc twin), our own design: high front, beak, tall windscreen, tank with knee dents, one-piece saddle in two levels, luggage rack, spoked or cast wheels with block-pattern road tyres, high exhaust on the right.
-Measures: rear axle (0, 0.32, 0), front axle (0, 0.335, 1.53), rake 26 degrees, seat height 0.84, handlebar width 0.86, overall length about 2.2, weight 215 kg.
+**Changed again on 28 December: the first motorcycle is a modern black POWER CRUISER** (what the owner calls a chopper; the red classic chopper made before stays as `public/models/chopper.glb` for later). Direction shown by the owner: the V-twin cruisers with a liquid-cooled look sold today, muscular and dark. Our own design: nothing copied line by line, no brand, no logo, no lettering.
+Character: a block of metal between two fat wheels. Alloy wheels with ten or so machined spokes, fat round tyres, two big front discs, thick black fork, headlight with a bright ring in a small cowl with a short dark flyscreen, wide flat-ish handlebar with round mirrors, muscular wide tank with a brushed metal side panel, big radiator with sculpted side shrouds in front of the engine, polished V-twin cases with black finned barrels, massive swingarm, belt or chain with cover, low split saddle on a short tail with a brushed metal side plate, hugging rear fender carried by the swingarm, two short fat exhausts on the right.
+Measures: rear axle (0, 0.33, 0), tyre 0.22 wide; front axle (0, 0.33, 1.62), tyre 0.14 wide; **rake 31 degrees**; seat height 0.74; handlebar width 0.88; overall length about 2.3; weight 230 kg.
+Points that fit the rider: `seat` (0, 0.75, 0.30), `grip_l/r` (+-0.40, 1.05, 0.88), `peg_l/r` (+-0.25, 0.34, 0.80), `eye` (0, 1.56, 0.44).
+An existing model from the internet may be the base **only if** its licence clearly allows commercial use and changes (CC0 or CC-BY; no "editorial", no "personal use", no ripped game models), it shows no brand or a famous make's protected design, and it is reworked substantially to our design (Playgama rule 4.3.3 refuses stock models used as they are). Otherwise build it. Write source, author and licence into the manifest.
+
 Node tree (names exact, transforms applied, every pivot where it turns):
 
 | Node | Parent | What |
 |---|---|---|
 | `bike` | - | root, at the origin |
 | `frame` | bike | all sprung parts: engine, tank, seat, tail, screen, lights, exhaust |
-| `steer` | frame | origin on the steering axis at the upper clamp; its **local Y axis is the steering axis** (tilted back by 26 degrees); bars, mirrors, dash, upper fork, headlight if it turns with the bars |
+| `steer` | frame | origin on the steering axis at the upper clamp; its **local Y axis is the steering axis** (tilted back by the rake); bars, mirrors, dash, upper fork, headlight if it turns with the bars |
 | `fork_lower` | steer | slides along its local Y (same direction as the steering axis); sliders, front mudguard, calipers |
 | `wheel_front` | fork_lower | origin at the axle; turns about local X |
 | `swingarm` | frame | origin at the pivot; turns about local X |
@@ -37,10 +41,10 @@ Separate meshes with their own materials (names exact) for what code changes: `p
 Budget: at most 60,000 triangles, at most 12 materials, file under 3 MB with meshopt or without, textures 1024 at most. Also `public/models/bike_lod.glb`: the same node names for frame, steer, wheels, at most 6,000 triangles.
 
 ## The rider: `public/models/rider.glb`
-A human in full gear, 1.76 m, sex not obvious: full-face adventure helmet with peak and dark visor (no face visible), textile riding jacket with protectors, gloves, riding trousers, boots. Colours that fit a warm mountain landscape; jacket main colour in a material named `jacket` so it can be changed.
+A human in full gear, 1.76 m, sex not obvious: classic round full-face helmet without a peak, dark visor (no face visible), leather riding jacket, gloves, sturdy jeans or riding trousers, boots (see the change below). Colours that fit a warm mountain landscape; jacket main colour in a material named `jacket` so it can be changed.
 One skinned mesh (several materials allowed), one skeleton, **bind pose = T-pose**, standing on the origin, facing +Z. Bones (names exact, Y along the bone, no scale):
 `hips, spine, chest, neck, head, shoulder_l, upper_arm_l, forearm_l, hand_l, fingers_l, thigh_l, shin_l, foot_l, toe_l`, the same with `_r`. (`fingers` = all four as one, `thumb_l/_r` optional.) Hands modelled half closed so that they can hold a grip.
-The game poses the rider with inverse kinematics at run time: it must look good **sitting on the bike**: hips bent about 80 degrees, knees about 95, arms reaching forward, elbows slightly out, back leaning 10 to 15 degrees forward. Check exactly this pose, and leaned over, not just the T-pose. No tearing at shoulders, hips and knees.
+The game poses the rider with inverse kinematics at run time: it must look good **sitting on the bike**: **on the power cruiser** (changed on 28 December): hips low, back leaning about 10 degrees forward, arms reaching to a wide bar with slightly bent elbows, feet a little ahead of the knees, knees bent about 75 to 85 degrees. Later bikes will need knees at 95 and a back leaning 15 degrees forward, so check that too. Check exactly this pose, and leaned over, not just the T-pose. No tearing at shoulders, hips and knees.
 Budget: at most 22,000 triangles, 6 materials, textures 1024 at most, file under 2.5 MB. Also `public/models/rider_lod.glb`, at most 3,500 triangles, same bones.
 
 ## The world: `src/world/`
@@ -60,3 +64,6 @@ Recordings only (Playgama rule 3.3.2), CC0 or public domain, no sound made in co
 
 ## Speed
 Milestone 1 scene on a mid-range phone: at most 180 draw calls, 450,000 triangles, one shadow map; no post-processing needed for the look.
+
+## Sound of the first bike (changed on 28 December)
+A big air-cooled V-twin with its uneven beat: loops at about 900 (idle), 1500, 2300, 3200, 4300 and 5300 rpm.

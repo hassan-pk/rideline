@@ -8,7 +8,7 @@ import { createPlacement } from './placement.ts';
 import { Plants } from './plants.ts';
 import { road, type Road } from './road.ts';
 import { buildAsphalt, buildRoadside } from './roadside.ts';
-import { buildLand, buildMountains, buildRiver, loadMountains, Shade } from './terrain.ts';
+import { buildLand, buildMountains, buildRiver, loadMountains, Pieces, Shade } from './terrain.ts';
 
 export type Quality = 0 | 1 | 2;
 export interface World {
@@ -33,8 +33,9 @@ export function createWorld(scene: Scene, renderer: WebGLRenderer, quality: Qual
   const rock = groundMaterial(pictures, 'rock', quality), far = groundMaterial(pictures, 'far', quality);
   const plants = new Plants(ground, placement, pictures, rock);
   const sky = makeSky(day, pictures.clouds), sun = makeSun(day);
+  const pieces = new Pieces(), roadside = buildRoadside(ground, placement, pictures);
   const add = (...o: Object3D[]) => scene.add(...o);
-  add(sky, sun, sun.target, buildLand(ground, new Shade(placement, day.sun), land, quality), buildAsphalt(ground, asphalt), buildRoadside(ground, placement, pictures), buildRiver(ground, pictures, plants.time), plants.group);
+  add(sky, sun, sun.target, buildLand(ground, new Shade(placement, day.sun), land, quality, pieces), buildAsphalt(ground, asphalt, pieces), roadside, buildRiver(ground, pictures, plants.time), plants.group);
   scene.environment = skyLight(renderer, sky);
   scene.environmentIntensity = day.fill;
 
@@ -48,11 +49,13 @@ export function createWorld(scene: Scene, renderer: WebGLRenderer, quality: Qual
   ]).then(() => {});
 
   const setQuality = (q: Quality) => {
-    const size = [1024, 2048, 2048][q], half = [30, 42, 55][q], cam = sun.shadow.camera;
+    const size = [1024, 2048, 2048][q], half = [24, 34, 42][q], cam = sun.shadow.camera;
     if (sun.shadow.mapSize.x !== size) { sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.mapSize.set(size, size); }
     cam.left = cam.bottom = -half; cam.right = cam.top = half; cam.near = 1; cam.far = 260;
     cam.updateProjectionMatrix();
     plants.setQuality(q);
+    // On weak phones only what stands close to the road or is large casts a shadow.
+    roadside.traverse((o) => { if (o.name !== 'signs') o.castShadow = q > 0 || o.name === 'rail' || o.name === 'walls'; });
   };
   setQuality(quality);
 
@@ -62,6 +65,7 @@ export function createWorld(scene: Scene, renderer: WebGLRenderer, quality: Qual
     update(camera, dt, focus) {
       plants.update(camera, dt);
       const m = camera.matrixWorld.elements, half = sun.shadow.camera.right, l = Math.hypot(m[8], m[10]) || 1;
+      pieces.swap(m[12], m[13], m[14]);
       // The box lies ahead of the camera, but the point asked for stays well inside.
       e.x = m[12] - (m[8] / l) * half * 0.72; e.y = m[13]; e.z = m[14] - (m[10] / l) * half * 0.72;
       if (focus) {

@@ -49,6 +49,13 @@ export function createPlacement(ground: Ground): Placement {
     const n = main.nearestSample(x, z);
     return Math.hypot(x - main.px[n], z - main.pz[n]) > main.half[n] + SHOULDER + room;
   };
+  /** On the inner side of a bend, where the rider looks through to see the road ahead? */
+  const inSight = (x: number, z: number, deep: number): boolean => {
+    const n = main.nearestSample(x, z), side = (x - main.px[n]) * main.tz[n] - (z - main.pz[n]) * main.tx[n];
+    if (Math.abs(side) > main.half[n] + SHOULDER + deep) return false;
+    for (let j = -24; j <= 24; j += 6) if (main.k[(n + j + main.count) % main.count] * side > Math.abs(side) / 260) return true;
+    return false;
+  };
   const openSide = (s: number, side: number): boolean => { // the branch or the pad joins here
     const q = beside(s, side, 1.5);
     if (Math.abs(q.x - pad.x) < pad.hx + 6 && Math.abs(q.z - pad.z) < pad.hz + 8) return true;
@@ -129,7 +136,7 @@ export function createPlacement(ground: Ground): Placement {
     // In the middle of a group they are tall, at its rim young.
     const height = 4.2 + (3.2 + 5.5 * Math.min(1, Math.max(0, (w - 0.45) * 2.4))) * (0.35 + 0.9 * size);
     const t = { x, y: hit.y - 0.08, z, height, turn, tint };
-    if (d < 78) { if (clear(x, z, 3.2)) trees.push(t); } else farTrees.push(t);
+    if (d < 78) { if (clear(x, z, 3.2) && !inSight(x, z, 9)) trees.push(t); } else farTrees.push(t);
   }
 
   const bushes: Tree[] = [];
@@ -137,14 +144,14 @@ export function createPlacement(ground: Ground): Placement {
     const s = rnd() * L, side = rnd() < 0.5 ? 1 : -1, out = 1.5 + 130 * Math.pow(rnd(), 1.5), q = beside(s, side, out);
     const size = rnd(), turn = rnd() * 6.283, tint = rnd();
     if (noise(q.x / 28 + 60, q.z / 28) + 0.6 * noise(q.x / 7, q.z / 7 + 30) < 0.12 + 0.5 * rnd() || Math.abs(q.x - riverX(q.z)) < 34) continue;
-    if (!clear(q.x, q.z, 0.8)) continue;
+    if (!clear(q.x, q.z, 1.6) || inSight(q.x, q.z, 13)) continue;
     ground.sample(q.x, q.z, hit);
     if (hit.ny > 0.76) bushes.push({ x: q.x, y: hit.y - 0.05, z: q.z, height: 0.35 + 0.75 * size * size, turn, tint });
   }
 
   const rocks: Rock[] = [];
   const rock = (x: number, z: number, r: number, deep: number) => {
-    if (clear(x, z, r * 1.25 + 0.5) && Math.abs(x - riverX(z)) > riverHalf(z)) rocks.push({ x, y: y(x, z) - r * deep, z, r, turn: rnd() * 6.283, shape: Math.floor(rnd() * 3) });
+    if (clear(x, z, r * 1.25 + 0.5) && !(r > 0.6 && inSight(x, z, 5)) && Math.abs(x - riverX(z)) > riverHalf(z)) rocks.push({ x, y: y(x, z) - r * deep, z, r, turn: rnd() * 6.283, shape: Math.floor(rnd() * 3) });
   };
   for (let i = 0; i < 1500; i++) { // boulders in fields, many small, few large
     const s = rnd() * L, side = rnd() < 0.5 ? 1 : -1, out = 1 + rnd() * rnd() * 60, q = beside(s, side, out);

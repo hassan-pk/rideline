@@ -8,6 +8,23 @@ import { road, SHOULDER } from './road.ts';
 
 export const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+/**
+ * Two versions of a piece of road: the exact one and, further than `reach`, a rough one.
+ * `swap` is called with the camera's position.
+ */
+export class Pieces {
+  private readonly list: { near: Mesh; far: Mesh; x: number; y: number; z: number; r: number }[] = [];
+  add(near: Mesh, far: Mesh): void {
+    near.geometry.computeBoundingSphere();
+    const s = near.geometry.boundingSphere!;
+    far.visible = false;
+    this.list.push({ near, far, x: s.center.x, y: s.center.y, z: s.center.z, r: s.radius });
+  }
+  swap(x: number, y: number, z: number): void {
+    for (const p of this.list) { const near = Math.hypot(x - p.x, y - p.y, z - p.z) - p.r < 130; p.near.visible = near; p.far.visible = !near; }
+  }
+}
+
 /** Collects vertices; every mesh of the world is built through it. */
 export class Builder {
   pos: number[] = []; nor: number[] = []; idx: number[] = [];
@@ -91,21 +108,22 @@ function roadDistance(): (x: number, z: number) => number {
   };
 }
 
-export function buildLand(ground: Ground, shade: Shade, material: Material, quality: number): Group {
+export function buildLand(ground: Ground, shade: Shade, material: Material, quality: number, pieces = new Pieces()): Group {
   const group = new Group(); group.name = 'land';
   const near = roadDistance(), { main, branch, pad } = road;
   const far = (x: number, z: number) => { // rough distance to the loop
     let d = Infinity;
-    for (let i = 0; i < main.count; i += 8) d = Math.min(d, Math.hypot(x - main.px[i], z - main.pz[i]));
+    for (const p of [main, branch]) for (let i = 0; i < p.count; i += 8) d = Math.min(d, Math.hypot(x - p.px[i], z - p.pz[i]));
     return d;
   };
   const DIVE = 3.6;
-  const finish = (b: Builder, name: string) => {
+  const finish = (b: Builder, name: string): Mesh => {
     const mesh = new Mesh(b.geometry(), material);
     mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.name = name;
     group.add(mesh);
+    return mesh;
   };
-  const chunk = (b: Builder, x0: number, z0: number, size: number, cells: number) => {
+  const chunk = (b: Builder, x0: number, z0: number, size: number, cells: number, rough = false) => {
     const s = size / cells, n = cells + 1, base = b.count;
     let lowest = Infinity;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -113,7 +131,8 @@ export function buildLand(ground: Ground, shade: Shade, material: Material, qual
       ground.sample(x, z, hit);
       let y = hit.y;
       const d = near(x, z);
-      if (d < DIVE) y -= d < 1.2 ? 3.2 : 1.6;
+      if (rough) y -= d < 0.5 ? 1.4 : d < 5 ? 0.7 : 0;
+      else if (d < DIVE) y -= d < 1.2 ? 3.2 : 1.6;
       else if (Math.abs(x - pad.x) < pad.hx && Math.abs(z - pad.z) < pad.hz) y -= 0.05;
       lowest = Math.min(lowest, y);
       b.vertex(x, y, z, hit.nx, hit.ny, hit.nz);
@@ -143,20 +162,24 @@ export function buildLand(ground: Ground, shade: Shade, material: Material, qual
   // Fine squares share a mesh of 150 m: a few more triangles out of view, far fewer draw calls.
   const split = (x: number, z: number, size: number, block?: Builder) => {
     const d = far(x + size / 2, z + size / 2) - size * 0.7071, b = block ?? (size <= 150 ? new Builder() : undefined);
-    if (size > 300 || (size > 150 && d < 170) || (size > 75 && d < 16)) {
+    if (size > 300 || (size > 150 && d < 170) || (size > 75 && d < 40) || (size > 37.5 && d < 11)) {
       const h = size / 2;
       split(x, z, h, b); split(x + h, z, h, b); split(x, z + h, h, b); split(x + h, z + h, h, b);
-      if (b && !block) finish(b, 'land fine');
+      if (b && !block) {
+        const far = new Builder();
+        chunk(far, x, z, size, 20, true);
+        pieces.add(finish(b, 'land fine'), finish(far, 'land rough'));
+      }
     } else {
       const own = b ?? new Builder();
-      chunk(own, x, z, size, size > 200 ? 20 : size > 100 ? 18 : [18, 22, 26][quality]);
+      chunk(own, x, z, size, size > 200 ? 18 : size > 100 ? 15 : size > 50 ? [7, 9, 9][quality] : 11);
       if (!block) finish(own, 'land');
     }
   };
   split(FIELD.x0, FIELD.z0, FIELD.size);
 
   // Strips along both roads, from under the asphalt outwards.
-  const strip = (b: Builder, from: number, to: number, p: typeof main, side: number, outs: number[], edge: (i: number) => number, reach: number) => {
+  const strip = (b: Builder, from: number, to: number, p: typeof main, side: number, outs: number[], edge: (i: number) => number, reach: number, skip = 1) => {
     const base = b.count; let row = -1;
     for (let i = from; ;) {
       const k = p.k[i], e = edge(i);
@@ -187,14 +210,16 @@ export function buildLand(ground: Ground, shade: Shade, material: Material, qual
       }
       row = r;
       if (i >= to) break;
-      i = Math.min(to, i + p.stride(i));
+      i = Math.min(to, i + p.stride(i) * skip);
     }
   };
-  const LEN = 202, wide = [-0.12, 0.2, 0.6, 1.2, 1.5, 1.85, 2.25, 2.75, 3.2, 3.6, 3.95, 4.4, 5.3, 6.6, 8.6];
+  const LEN = 202, wide = quality === 0 ? [-0.12, 0.3, 1.2, 1.8, 2.5, 3.2, 3.8, 4.5, 6, 8.6] : [-0.12, 0.2, 0.6, 1.2, 1.5, 1.85, 2.25, 2.75, 3.2, 3.6, 3.95, 4.4, 5.3, 6.6, 8.6];
   for (let i = 0; i < main.count; i += LEN) {
     const b = new Builder();
     for (const side of [1, -1]) strip(b, i, Math.min(main.count, i + LEN), main, side, wide, (k) => main.half[k], SHOULDER - 0.1);
-    finish(b, 'verge');
+    const rough = new Builder();
+    for (const side of [1, -1]) strip(rough, i, Math.min(main.count, i + LEN), main, side, [-0.12, 1.2, 2.75, 4.4, 8.6], (k) => main.half[k], SHOULDER - 0.1, 3);
+    pieces.add(finish(b, 'verge'), finish(rough, 'verge far'));
   }
   const lane = new Builder();
   for (const side of [1, -1]) strip(lane, 0, branch.count, branch, side, [-2.3, -1.85, -1.5, -1.1, -0.6, 0, 0.4, 1.1, 1.9, 2.8, 4.2, 6.6], () => 2.3, 0.1);
@@ -223,7 +248,7 @@ export function buildMountains(h: Heights, material: Material, quality: number):
     const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * M + i, d = h.data;
     return (d[k] * (1 - a) + d[k + 1] * a) * (1 - b) + (d[k + M] * (1 - a) + d[k + M + 1] * a) * b;
   };
-  const SECTORS = 8, per = [30, 42, 64][quality], rings = [36, 48, 72][quality];
+  const SECTORS = 8, per = [22, 38, 42][quality], rings = [30, 44, 48][quality];
   const radius = (r: number) => half - 25 + (r < 6 ? r * 12 : 72 + (6500 - 72) * Math.pow((r - 6) / (rings - 6), 1.45));
   for (let s = 0; s < SECTORS; s++) {
     const b = new Builder();
