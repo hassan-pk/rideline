@@ -6,7 +6,7 @@ import { BikeView } from './game/bike.ts';
 import { Cameras } from './game/cameras.ts';
 import { Input } from './game/input.ts';
 import { Rider } from './game/rider.ts';
-import { CRUISER } from './physics/bikes.ts';
+import { CHOPPER } from './physics/bikes.ts';
 import { Collide } from './physics/collide.ts';
 import type { Fall } from './physics/fall.ts';
 import { Moto, STEP } from './physics/moto.ts';
@@ -25,7 +25,7 @@ addEventListener('resize', fit); fit();
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); let parts = 0; const got = <T>(x: T) => { progress(15 + ++parts * 25); return x; };
 const [bikeFile, riderFile, world] = await Promise.all([loader.loadAsync('models/bike.glb').then(got), loader.loadAsync('models/rider.glb').then(got), Promise.resolve().then(() => createWorld(scene, renderer, settings.quality as 0 | 1 | 2)).then(got)]);
-const moto = new Moto(CRUISER, world.ground), bike = new BikeView(bikeFile.scene), rider = new Rider(riderFile.scene), collide = new Collide(world.obstacles), cameras = new Cameras(camera, world.ground);
+const moto = new Moto(CHOPPER, world.ground), bike = new BikeView(bikeFile.scene), rider = new Rider(riderFile.scene), collide = new Collide(world.obstacles), cameras = new Cameras(camera, world.ground);
 scene.add(bike.root, rider.root); riderFile.scene.traverse(o => { if ((o as { isMesh?: boolean }).isMesh) o.castShadow = true; });
 const seat = { seat: bike.part('seat'), gripL: bike.part('grip_l'), gripR: bike.part('grip_r'), pegL: bike.part('peg_l'), pegR: bike.part('peg_r'), ground: 0 };
 const s0 = world.road.start; moto.place(s0.x, s0.z, s0.heading);

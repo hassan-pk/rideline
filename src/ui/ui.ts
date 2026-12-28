@@ -24,7 +24,7 @@ export class Ui {
     for (const b of root.querySelectorAll<HTMLElement>('[data-k]')) b.addEventListener('click', () => { const c = CHOICES.find(c => c.key === b.dataset.k)!; (settings as unknown as Record<string, unknown>)[c.key] = c.of[+b.dataset.i!][1]; b.blur(); show(); on.change(); }); show();
     root.classList.toggle('touch', matchMedia('(pointer:coarse)').matches && !matchMedia('(hover:hover) and (pointer:fine)').matches);
   }
-  menu(open: boolean, words = 'Ride') { this.root.querySelector('#menu')!.classList.toggle('on', open); this.root.querySelector('.go')!.textContent = words; }
+  menu(open: boolean, words = 'Ride') { this.root.classList.toggle('menuing', open); this.root.querySelector('#menu')!.classList.toggle('on', open); this.root.querySelector('.go')!.textContent = words; }
   dark(yes: boolean) { this.root.querySelector('#flash')!.classList.toggle('on', yes); }
   say(words: string, seconds = 3) { this.sayEl.textContent = words; this.sayEl.classList.add('on'); this.until = performance.now() + seconds * 1000; }
   update(m: Moto, now: number) {
