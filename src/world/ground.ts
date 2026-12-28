@@ -67,13 +67,18 @@ function ridges(x: number, z: number, octaves: number): number {
   return sum;
 }
 
+/** A few summits that stand out: x, z, reach, extra share. */
+const PEAKS = [-500, 5000, 2600, 0.75, 4600, 2300, 2300, 0.6, -4700, 900, 2400, 0.5, 1800, -5200, 2500, 0.6];
+
 /** Height of the land as nature made it, from the river to the peaks. */
 export function natural(x: number, z: number): number {
   const u = x - riverX(z), level = riverLevel(z), a = Math.abs(u), half = riverHalf(z);
   // Bed, gravel banks, first terrace.
   let y = level - 1.1 + 2.1 * step((a - half + 5) / 14) + 3.4 * step((a - 34) / 34);
   // The flank with the road is mild for 600 m, the other side climbs at once.
-  y += u > 0 ? 0.088 * soft(u, 85, 40) + 0.42 * soft(u, 720, 170) : 0.2 * soft(a, 75, 40) + 0.42 * soft(a, 210, 110);
+  // Spurs and side valleys: the walls step forward and back.
+  const spur = 0.5 + 0.5 * noise(x / 1500 + 5.3, z / 1050 + 0.4) + 0.22 * noise(x / 600, z / 420);
+  y += u > 0 ? 0.088 * soft(u, 85, 40) + (0.12 + 0.5 * spur) * soft(u, 720, 170) : 0.2 * soft(a, 75, 40) + (0.06 + 0.5 * spur) * soft(a, 210, 110);
   const flank = step((a - 60) / 160);
   if (flank > 0) {
     const wx = x + 40 * noise(x / 210, z / 210), wz = z + 40 * noise(x / 190 + 7, z / 190);
@@ -83,10 +88,15 @@ export function natural(x: number, z: number): number {
   // High mountains: the further from the river the higher, cut by valleys.
   const far = soft(a, 760, 260);
   if (far > 0) {
-    const grow = 1 - Math.exp(-far / 1900);
-    const wx = x + 260 * noise(x / 1300, z / 1300 + 3), wz = z + 260 * noise(x / 1200 + 9, z / 1200);
-    y += grow * (2100 * ridges(wx / 2300 + 4.2, wz / 2300 + 1.7, 7) - 260);
-    y -= 0.42 * soft(a, 1500, 500); // the steady climb of the flanks ends, the ridges take over
+    const grow = 1 - Math.exp(-far / 2100);
+    const wx = x + 420 * noise(x / 2100, z / 2100 + 3), wz = z + 420 * noise(x / 1900 + 9, z / 1900);
+    let tall = 0.85 + 0.45 * noise(x / 4100 + 2, z / 4100);
+    for (let i = 0; i < PEAKS.length; i += 4) {
+      const dx = (x - PEAKS[i]) / PEAKS[i + 2], dz = (z - PEAKS[i + 1]) / PEAKS[i + 2], d = dx * dx + dz * dz;
+      if (d < 1) tall += PEAKS[i + 3] * (1 - d) * (1 - d);
+    }
+    y += grow * tall * (1950 * ridges(wx / 3700 + 4.2, wz / 3700 + 1.7, 6) + 260 * (tall - 0.8));
+    y -= (0.1 + 0.5 * spur) * soft(a, 1500, 500); // the steady climb of the flanks ends, the ridges take over
   }
   return y;
 }
