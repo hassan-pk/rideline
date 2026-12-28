@@ -177,16 +177,16 @@ function farPineMaterial(target: WebGLRenderTarget): MeshStandardMaterial {
       .replace('#include <beginnormal_vertex>', `
 vec2 toCam = normalize(cameraPosition.xz - instanceMatrix[3].xz + 0.001);
 vec3 side = vec3(toCam.y, 0.0, -toCam.x);
-vec3 nw = normalize(side * position.x * 3.0 + vec3(0.0, 0.62, 0.0) + vec3(toCam.x, 0.0, toCam.y) * 0.45);
+vec3 nw = normalize(side * position.x * 3.0 + vec3(0.0, 0.8, 0.0) + vec3(toCam.x, 0.0, toCam.y) * 0.3);
 vec3 objectNormal = nw * mat3(instanceMatrix); // undoes the turn of the instance`)
       .replace('#include <begin_vertex>', `
 mat3 tm = mat3(instanceMatrix); vec3 s2 = vec3(dot(tm[0], tm[0]), dot(tm[1], tm[1]), dot(tm[2], tm[2]));
 vec3 transformed = ((side * position.x * sqrt(s2.x) + vec3(0.0, position.y * sqrt(s2.y), 0.0)) * tm) / s2;
 vT = vec2((position.x * 2.0 + 0.5 + step(0.5, fract(instanceMatrix[3].x * 0.5))) * 0.5, position.y);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vT; uniform sampler2D tTree;')
-      .replace('#include <map_fragment>', 'vec4 t = texture2D(tTree, vT); diffuseColor.rgb = t.rgb * t.rgb / max(t.a * t.a, 0.05); diffuseColor.a = t.a * 1.35;')
+      .replace('#include <map_fragment>', 'vec4 t = texture2D(tTree, vT); diffuseColor.rgb = vec3(1.08, 1.0, 1.02) * t.rgb * t.rgb / max(t.a * t.a, 0.05); diffuseColor.a = t.a;')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= 0.7; reflectedLight.indirectSpecular *= 0.2;');
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= 0.2;');
   };
   return m;
 }
