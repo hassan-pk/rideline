@@ -33,7 +33,7 @@ export class Moto {
   /** 0..1 and more: how much of each tyre's grip is used. */ usedF = 0; usedR = 0; /** Something slides. */ slipF = 0; slipR = 0;
   /** Assistance: no locked front wheel, no spinning rear wheel. */ abs = true; traction = true;
   readonly under = { f: hit(), r: hit(), c: hit() };
-  /** Set when he falls; the game takes over from there. */ crashed: Crash | null = null; private loss = 0; private air = 0; /** Events of the last step, for sound. */ shifted = 0; landed = 0;
+  /** Set when he falls; the game takes over from there. */ crashed: Crash | null = null; private loss = 0; private overF = 0; private ease = 1; private overR = 0; private air = 0; /** Events of the last step, for sound. */ shifted = 0; landed = 0;
   /** Longitudinal acceleration, for the rider's body and the camera. */ accel = 0; private sagF: number; private sagR: number;
 
   constructor(spec: BikeSpec, ground: Ground) {
@@ -47,7 +47,7 @@ export class Moto {
   /** Upright and standing still, at a place. */
   place(x: number, z: number, heading: number) {
     this.x = x; this.z = z; this.course = heading; this.slide = this.speed = this.lean = this.leanRate = this.steer = this.bend = this.vy = this.pitchRate = this.throttle = this.accel = 0;
-    this.gear = 1; this.rpm = this.spec.idle; this.crashed = null; this.loss = this.air = this.held = this.shift = 0; this.spinF = this.spinR = this.slipF = this.slipR = 0;
+    this.gear = 1; this.rpm = this.spec.idle; this.crashed = null; this.loss = this.overF = this.overR = this.air = this.held = this.shift = 0; this.spinF = this.spinR = this.slipF = this.slipR = 0;
     this.feel(); const { f, r } = this.under, L = this.spec.wheelbase, b = this.spec.cgX; this.pitch = Math.atan2(f.y - r.y, L); this.y = r.y + (f.y - r.y) * b / L; this.pressF = this.sagF; this.pressR = this.sagR; this.oldF = f.y; this.oldR = r.y;
   }
   /** What is under both wheels and under the middle. */
@@ -72,7 +72,7 @@ export class Moto {
     // ---- Bend: from the wish to the lean to the path.
     const v2 = Math.max(v * v, 0.01), grade = Math.cos(this.pitch);
     // The rider asks for no more than he trusts the road to hold, with something in hand for a brake or a gust of throttle.
-    const side = Math.min(Math.tan(S.maxLean) * G, mu * G * grade * 0.88), tightest = Math.tan(S.lock) / L, most = Math.min(tightest, side / v2), want = clamp(c.steer, -1, 1) * most;
+    const side = Math.min(Math.tan(S.maxLean) * G, mu * G * grade * 0.84), tightest = Math.tan(S.lock) / L, most = Math.min(tightest, side / v2), want = clamp(c.steer, -1, 1) * most;
     const riding = smooth(2.2, 6.5, v), wantLean = Math.atan(v2 * want / G) * (this.airborne ? 0 : 1);
     if (!this.airborne) {
       // Fast wheels are gyroscopes: at speed the same bike falls into a bend more slowly.
@@ -104,7 +104,8 @@ export class Moto {
     let rear = drive - brakeR; const pulled = c.rearBrake > 0.7 && brakeR > leftR * 0.9;
     if (rear < -leftR) { this.slipR = pulled ? 1 : 0.25; rear = -leftR * (pulled ? 0.8 : 0.96); } else if (rear > leftR * 0.97) { this.slipR = this.traction ? 0.3 : 1; rear = leftR * (this.traction ? 0.97 : 0.82); }
     // The front wheel comes up: the throttle hand gives in before he goes over.
-    if (drive > 0 && this.loadF < 0.1 * m * G && this.throttle > 0.1) rear *= clamp(0.35 + 0.65 * this.loadF / (0.1 * m * G), 0.35, 1);
+    // In a bend it needs far more load to hold its line.
+    const floor = Math.max(0.1 * m * G, this.traction ? needF / muF * 1.25 : 0); if (drive > 0 && rear > 0 && this.throttle > 0.1) { this.ease += (clamp(this.loadF / floor, 0.12, 1) - this.ease) * Math.min(1, dt * 12); rear *= this.ease; } else this.ease = 1;
     if (!onR) { rear = 0; brakeR = 0; } if (!onF) brakeF = 0;
     this.usedF = mostF > 1 ? Math.hypot(needF, brakeF) / mostF : 0; this.usedR = mostR > 1 ? Math.hypot(needR, rear) / mostR : 0;
 
@@ -119,7 +120,9 @@ export class Moto {
     this.speed = next; this.accel += ((next - before) / dt - this.accel) * Math.min(1, dt * 14);
 
     // ---- Sideways too much: the path widens, the tail comes round, and if it lasts he is down.
-    const overF = mostF > 1 ? needF / mostF : 0, overR = mostR > 1 ? Math.hypot(needR, Math.max(0, Math.abs(rear) - leftR * 0.9)) / mostR : 0, held = Math.min(1, 1 / Math.max(overF, 0.001));
+    // A tyre does not let go in a blink: it has to roll a little until its force follows the load, so a small bump is no slide.
+    const rolled = 1 - Math.exp(-dt * Math.max(4, v) / 1.6); this.overF += ((mostF > 1 ? Math.min(3, needF / mostF) : 0) - this.overF) * rolled; this.overR += ((mostR > 1 ? Math.min(3, Math.hypot(needR, Math.max(0, Math.abs(rear) - leftR * 0.9)) / mostR) : 0) - this.overR) * rolled;
+    const { overF, overR } = this, held = Math.min(1, 1 / Math.max(overF, 0.001));
     const locked = pulled && onR ? (Math.sign(this.bend) || 0) * Math.min(1, Math.abs(this.bend) * 30) * 1.1 : 0, spin = !this.traction && this.slipR === 1 && rear > 0 ? Math.sign(this.lean) * 1.6 : 0;
     const out = overR > 1 ? Math.sign(this.bend) * Math.min(2.2, (overR - 1) * 4) : 0;
     this.slide += ((v > 2 ? locked + spin + out : 0) - this.slide * (this.slipR === 1 ? 1.4 : 5)) * dt; if (Math.abs(this.slide) > 0.04) this.slipR = Math.max(this.slipR, Math.min(1, Math.abs(this.slide) * 4)); if (overF > 1) this.slipF = Math.max(this.slipF, Math.min(1, (overF - 1) * 2));
