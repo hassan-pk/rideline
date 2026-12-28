@@ -40,6 +40,6 @@ export const CRUISER: BikeSpec = {
   torque: [[700, 72], [1500, 102], [2500, 118], [3800, 124], [5200, 121], [6400, 109], [7400, 88], [7900, 45], [8200, 0]],
   idle: 1000, redline: 7600, gears: [11.6, 8.0, 6.1, 4.9, 4.1, 3.55], engineBrake: 27, shiftTime: 0.28,
   frontBrake: 2500, rearBrake: 1550, springF: 28000, springR: 37000, dampF: 2250, dampR: 2750, travelF: 0.13, travelR: 0.11,
-  grip: 1.03, drag: 0.66, maxLean: 0.66, agility: 0.92, rollCap: 1.05, gyro: 2.1, crank: 0.07, opens: 4.5, scrape: 0.646, antiSquat: 0.3, beat: [285, 435], shake: 0.0035,
+  grip: 1.03, drag: 0.66, maxLean: 0.66, agility: 0.92, rollCap: 1.05, gyro: 2.1, crank: 0.07, opens: 4.5, scrape: 0.646, antiSquat: 0.3, beat: [270, 450], shake: 0.0035,
   lock: 0.58, back: 0.14, knees: 0.34, elbows: 0.75,
 };
