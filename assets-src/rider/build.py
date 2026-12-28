@@ -9,7 +9,8 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import multiprocessing as mp
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+# a process started from inside Blender inherits its script folders, which hide the real module
+sys.path[:] = [HERE] + [p for p in sys.path if os.sep + 'scripts' + os.sep not in p]
 import body as B, bake, cloth, rig
 from sdf import Grid, surface_nets, sstep, normals
 
@@ -28,11 +29,12 @@ PARTS = {
     'buckles': (B.buckles, (.13, .10, -.05), (.20, .35, .05), .0013),
     'gloves': (B.gloves_base, (.61, 1.32, -.09), (.87, 1.50, .08), .0018),
     'helmet': (B.helmet_base, (-.16, 1.505, -.18), (.16, 1.85, .33), .0026),
+    'helmet_lod': (B.helmet_solid, (-.16, 1.505, -.18), (.16, 1.85, .33), .0036),
     'visor': (B.visor_base, (-.15, 1.555, .0), (.15, 1.755, .24), .0024),
     'neck': (B.neck_base, (-.09, 1.47, -.09), (.09, 1.66, .10), .008),
 }
-FULL = dict(jacket=5300, trousers=3300, boots=1650, buckles=170, gloves=2250, helmet=3500, visor=380, neck=110)
-LOD = dict(jacket=860, trousers=560, boots=250, gloves=290, helmet=560, visor=70, neck=40)
+FULL = dict(jacket=4950, trousers=3300, boots=1650, buckles=170, gloves=2250, helmet=3500, visor=380, neck=110)
+LOD = dict(jacket=860, trousers=560, boots=250, gloves=290, helmet=640, visor=80, neck=40)
 MIRRORED = ('boots', 'buckles', 'gloves')
 ATLAS = dict(jacket=0, trousers=0, neck=0, boots=1, buckles=1, gloves=1, helmet=1)
 DETAIL = dict(jacket=1.0, trousers=.88, neck=.3, boots=.95, buckles=.8, gloves=1.5, helmet=1.0)
@@ -60,7 +62,7 @@ def dense(part):
     src = b''.join(open(os.path.join(HERE, f), 'rb').read() for f in ('sdf.py', 'cloth.py'))
     text = open(os.path.join(HERE, 'body.py')).read()
     # only this part's section of body.py decides if it must be computed again
-    sect = dict(jacket='jacket', trousers='trousers', boots='boots', buckles='boots', gloves='gloves', helmet='helmet', visor='helmet', neck='helmet')[part]
+    sect = dict(jacket='jacket', trousers='trousers', boots='boots', buckles='boots', gloves='gloves', helmet='helmet', helmet_lod='helmet', visor='helmet', neck='helmet')[part]
     keep = [s for s in text.split('\n# --- ') if s.startswith(sect)]
     sig = hashlib.sha1(src + ''.join(keep).encode() + repr((lo, hi, h)).encode() + open(__file__, 'rb').read().split(b'def dense')[1].split(b'\ndef ')[0]).hexdigest()[:12]
     path = os.path.join(CACHE, f'{part}-{sig}.npz')
@@ -90,18 +92,20 @@ def hidden(part, q, n):
     """Faces nobody can see; they are removed before the triangles are shared out."""
     x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]
     if part == 'jacket':
-        return (x > .688) | ((n[:, 1] < -.6) & (y < .97) & (x < .175)) | ((y > 1.52) & (n[:, 1] > .8) & (np.hypot(x, z) < .058))
+        return (x > .672) | ((n[:, 1] < -.6) & (y < .97) & (y < .90) & (x < .165)) | ((y > 1.52) & (n[:, 1] > .8) & (np.hypot(x, z) < .058))
     if part == 'trousers':
         return (y > 1.03) | (y < .335)
     if part == 'helmet':
         s = B.shell(q)
-        return (s < -.0155) & (y > 1.585 - B.HY)
+        return (s < -.0125) & (y > 1.585 - B.HY)
     if part == 'visor':
         return n[:, 2] * 1 + 0 * x < -.05
     if part == 'neck':
         return np.abs(n[:, 1]) > .8
     if part == 'boots':
         return (y > .362) & (n[:, 1] > .8) & (np.hypot(x - .103, z + .01) < .050)
+    if part == 'gloves':
+        return (x < .634) & (n[:, 0] * np.sign(q[:, 0]) < -.8) & (np.hypot(y - 1.42, z + .013) < .046)
     return np.zeros(len(q), bool)
 
 
@@ -128,19 +132,51 @@ def low_mesh(part, D, target, tol, full):
     if part == 'jacket':
         locked = np.zeros(len(V), bool)
         for k in B.jacket_cuts(q[:1]) if full else ('shoulder', 'elbow', 'side', 'collar'):
-            V, T, q, locked = bake.cut(V, T, q, lambda a, k=k: B.jacket_cuts(a)[k], D, tol, locked)
+            V, T, q, locked = bake.cut(V, T, q, lambda a, k=k: B.jacket_cuts(a)[k], D, 3e-4 if k[:4] in ('band', 'ring') else tol, locked)
         a = V[T]
         T = T[np.linalg.norm(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), axis=1) > 1e-9]
         mat = B.jacket_mat(q[T].mean(1))
         if not full:
             mat[mat == 2] = 0
     n = D.at(V, normals(V, T))[1]
+    if part == 'visor':  # one even curve, for quiet reflections
+        n = np.stack([V[:, 0] / .0161, (V[:, 1] - 1.660) / .040, (V[:, 2] + .02) / .040], 1)
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
     return dict(part=part, V=V, T=T, q=q, n=n, mat=mat)
 
 
 def normals_f(V, F):
     n = np.cross(V[F[:, 2]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 1]])
     return n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-15)
+
+
+def grow(L, dirs, group):
+    """Large, quiet charts: every face takes the direction it looks to, but listens to its neighbours."""
+    T, V = L['T'], L['V']
+    n = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); ar = np.linalg.norm(n, axis=1); n /= ar[:, None] + 1e-15
+    dirs = np.array(dirs, float); dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+    e = np.sort(np.concatenate([T[:, [i, (i + 1) % 3]] for i in range(3)]), 1); f = np.tile(np.arange(len(T)), 3)
+    o = np.lexsort((e[:, 1], e[:, 0])); e, f = e[o], f[o]
+    m = np.all(e[1:] == e[:-1], axis=1); A, B_ = f[:-1][m], f[1:][m]
+    same = group[A] == group[B_]; A, B_ = A[same], B_[same]
+    own = n @ dirs.T; lab = own.argmax(1); k = len(dirs)
+    for it in range(40):
+        votes = np.zeros((len(T), k))
+        np.add.at(votes, (A, lab[B_]), 1); np.add.at(votes, (B_, lab[A]), 1)
+        lab = (own + (.35 + .02 * it) * votes).argmax(1)
+    # pieces of a few faces join the neighbour they share most edges with
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    for _ in range(6):
+        s = lab[A] == lab[B_]
+        c = connected_components(coo_matrix((np.ones(s.sum()), (A[s], B_[s])), shape=(len(T),) * 2), directed=False)[1]
+        small = np.bincount(c)[c] < 14
+        votes = np.zeros((len(T), k))
+        for x, y in ((A, B_), (B_, A)):
+            ok = small[x] & (c[x] != c[y]); np.add.at(votes, (x[ok], lab[y[ok]]), 1)
+        tot = np.zeros((c.max() + 1, k)); np.add.at(tot, c, votes)
+        go = small & (tot[c].sum(1) > 0); lab = np.where(go, tot[c].argmax(1), lab)
+    return lab + group * k
 
 
 def charts(L):
@@ -154,7 +190,37 @@ def charts(L):
     if L['part'] == 'boots':
         V = L['V'][L['T']]; n = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-15
         return np.where((n[:, 1] < -.5) & (y < .03), 2, x > .106)
+    if L['part'] == 'helmet' and len(q) < 1000:
+        return None
+    if L['part'] == 'helmet':
+        pk = B.peak(q) < .0012
+        return grow(L, [(1, .1, .2), (-1, .1, .2), (0, .2, -1), (0, 1, .2), (0, -1, 0), (0, 0, 1)], np.where(pk, 1, np.where(B.shell(q) < -.006, 2, 0)))
+    if L['part'] == 'gloves':
+        return grow(L, [(0, 1, 0), (0, -1, 0), (1, 0, 0), (-1, 0, 0), (.3, 0, 1), (.3, 0, -1)], (x < .70).astype(int))
     return None
+
+
+def lost(uv, P):
+    """Share of the surface that got (nearly) no room in the texture: now and then a method gives up on a piece."""
+    A = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1)
+    a, b = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+    k = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / (A + 1e-15)
+    return A[k < .1 * np.median(k)].sum() / A.sum()
+
+
+def doubled(uv, size=700):
+    """Share of the texture that is used twice."""
+    n = np.zeros((size, size), int)
+    for a, b, c in uv * size:
+        den = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        if abs(den) < 1e-9:
+            continue
+        lo = np.maximum(np.minimum(np.minimum(a, b), c), 0).astype(int); hi = np.minimum(np.maximum(np.maximum(a, b), c), size - 1).astype(int)
+        X, Y = np.meshgrid(np.arange(lo[0], hi[0] + 1) + .5, np.arange(lo[1], hi[1] + 1) + .5)
+        w1 = ((X - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (Y - a[1])) / den
+        w2 = ((b[0] - a[0]) * (Y - a[1]) - (X - a[0]) * (b[1] - a[1])) / den
+        n[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1] += (w1 > 1e-6) & (w2 > 1e-6) & (w1 + w2 < 1 - 1e-6)
+    return (n > 1).sum() / max(1, (n > 0).sum())
 
 
 def unwrap(Ls, quick):
@@ -174,13 +240,22 @@ def unwrap(Ls, quick):
                 e.seam = bool(len(f) != 2 or lab[f[0].index] != lab[f[1].index])
             bm.to_mesh(me); bm.free()
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-        if lab is None:
-            bpy.ops.uv.smart_project(angle_limit=np.radians(62), island_margin=.004)
-        else:
-            bpy.ops.uv.unwrap(method='MINIMUM_STRETCH', margin=.004)
-        bpy.ops.uv.average_islands_scale()
+        # some shapes fold over themselves with one method and not with another: take the cleanest
+        found = []
+        for how in ('smart',) if lab is None else ('MINIMUM_STRETCH', 'ANGLE_BASED', 'CONFORMAL', 'smart'):
+            if how == 'smart':
+                bpy.ops.uv.smart_project(angle_limit=np.radians(62), island_margin=.004)
+            else:
+                bpy.ops.uv.unwrap(method=how, margin=.006)
+            bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=False, margin=.006, shape_method='AABB')
+            bpy.ops.object.mode_set(mode='OBJECT')
+            uv = np.empty(len(me.loops) * 2); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 3, 2)
+            found.append((doubled(uv) + lost(uv, L['V'][L['T']]), how, uv))
+            bpy.ops.object.mode_set(mode='EDIT')
+            if found[-1][0] < .004:
+                break
         bpy.ops.object.mode_set(mode='OBJECT')
-        uv = np.empty(len(me.loops) * 2); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 3, 2)
+        over, how, uv = min(found, key=lambda f: f[0]); log(L['part'], how, f'faults {over:.4f}')
         P = L['V'][L['T']]
         A = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1).sum()
         a, b = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
@@ -238,7 +313,8 @@ def occlusion(Ls, size):
 def textures(Ls, D, ao, size, name):
     """Colour, normal and occlusion/roughness/metal for one atlas."""
     from PIL import Image
-    from scipy.ndimage import gaussian_filter
+    final, size = size, size * (1 if DRAFT else 2)
+    ao = np.kron(ao, np.ones((size // final,) * 2))
     uv = np.concatenate([L['uv'] for L in Ls])
     tri, bar = bake.raster(uv, size)
     mask = tri >= 0
@@ -251,6 +327,8 @@ def textures(Ls, D, ao, size, name):
         p = (P * b).sum(1)
         N = (N * b).sum(1); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
         q, ns, cav, _ = D[L['part']].at(p, N)
+        for nm, a in dict(p=p, N=N, q=q, ns=ns, cav=cav, ao=ao[m]).items():
+            if not np.isfinite(a).all(): log('NaN', L['part'], nm, (~np.isfinite(a)).sum())
         part = L['part']
         if part == 'neck':
             c = np.repeat(B.c3('1f1e1d')[None], len(q), 0); r = np.full(len(q), .95); me = r * 0
@@ -259,11 +337,11 @@ def textures(Ls, D, ao, size, name):
             # slope of the fine relief along two directions on the surface
             a = np.where(np.abs(ns[:, 1:2]) < .8, [[0., 1, 0]], [[1., 0, 0]])
             t1 = np.cross(a, ns); t1 /= np.linalg.norm(t1, axis=1, keepdims=True); t2 = np.cross(ns, t1)
-            e = .0007 * 1024 / size; h0 = hf(q)
+            e = .0007 * 1024 / final; h0 = hf(q)
             g1, g2 = (hf(q + e * t1) - hf(q - e * t1)) / (2 * e), (hf(q + e * t2) - hf(q - e * t2)) / (2 * e)
             lim = 1.1 / np.maximum(1.1, np.hypot(g1, g2)); g1, g2 = g1 * lim, g2 * lim
             ns = ns - g1[:, None] * t1 - g2[:, None] * t2; ns /= np.linalg.norm(ns, axis=1, keepdims=True)
-            c, r, me = cf(q)
+            c, r, me = cf(q, L['mat'][t]) if part == 'jacket' else cf(q)
             near = np.clip(-(h0 + .0002) / .0018, 0, 1)
             c = c * (1 - .45 * near)[:, None]
         v = np.clip(cav / .006, -1, 1)
@@ -275,7 +353,8 @@ def textures(Ls, D, ao, size, name):
         base += n
     paths = []
     for k, im in (('color', col), ('orm', orm), ('normal', nor)):
-        im = bake.spread(im, mask)[::-1]
+        im = bake.spread(im, mask)
+        im = im.reshape(final, size // final, final, size // final, 3).mean((1, 3))[::-1]  # two by two, for clean edges
         f = os.path.join(CACHE, f'{name}_{k}.jpg')
         Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype(np.uint8)).save(f, quality=dict(color=88, orm=80, normal=90)[k], subsampling=0 if k == 'normal' else 2)
         paths.append(f)
@@ -358,6 +437,9 @@ def level(files, which):
     full = which == 'full'
     budget, size, path = (FULL, 1024, 'rider.glb') if full else (LOD, 512, 'rider_lod.glb')
     D = {}
+    files = dict(files); solid = files.pop('helmet_lod')
+    if not full:
+        files['helmet'] = solid
     for p, f in files.items():
         d = np.load(f); D[p] = bake.Dense(d['x'], d['q'], d['F'])
     log('dense', {p: len(d.x) for p, d in D.items()})
@@ -377,7 +459,7 @@ def level(files, which):
 
 if __name__ == '__main__':
     os.makedirs(CACHE, exist_ok=True)
-    order = ['jacket', 'trousers', 'helmet', 'gloves', 'boots', 'visor', 'buckles', 'neck']
+    order = ['jacket', 'trousers', 'helmet', 'helmet_lod', 'gloves', 'boots', 'visor', 'buckles', 'neck']
     with ProcessPoolExecutor(4, mp_context=mp.get_context('spawn')) as ex:
         files = dict(zip(order, ex.map(dense, order)))
     # the two levels of detail do not depend on each other
