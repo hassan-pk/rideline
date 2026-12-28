@@ -129,7 +129,7 @@ export function createPlacement(ground: Ground): Placement {
     // In the middle of a group they are tall, at its rim young.
     const height = 4.2 + (3.2 + 5.5 * Math.min(1, Math.max(0, (w - 0.45) * 2.4))) * (0.35 + 0.9 * size);
     const t = { x, y: hit.y - 0.08, z, height, turn, tint };
-    if (d < 85) { if (clear(x, z, 3.2)) trees.push(t); } else farTrees.push(t);
+    if (d < 78) { if (clear(x, z, 3.2)) trees.push(t); } else farTrees.push(t);
   }
 
   const bushes: Tree[] = [];

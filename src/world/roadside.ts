@@ -11,7 +11,7 @@ const hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 'dirt' };
 
 export function buildAsphalt(ground: Ground, material: Material): Group {
   const group = new Group(); group.name = 'road';
-  const { main, pad } = road, LEN = 131;
+  const { main, pad } = road, LEN = 202;
   const across = [-1, -0.94, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 0.94, 1], w = across.length;
   // The markings repeat every 26 m; stretch them a little so that the loop closes without a seam.
   const along = (Math.round(main.length / 26) * 26) / main.length;
@@ -32,8 +32,7 @@ export function buildAsphalt(ground: Ground, material: Material): Group {
       }
       if (rows++) for (let a = 0; a < w - 1; a++) { const q = (rows - 1) * w + a, l = q - w; b.quad(l, q, q + 1, l + 1); }
       if (i >= to) break;
-      const k = Math.abs(main.k[i]);
-      i = Math.min(to, i + (k > 0.03 ? 1 : k > 0.012 ? 2 : 3));
+      i = Math.min(to, i + main.stride(i));
     }
     done(b, 'asphalt');
   }
@@ -55,7 +54,7 @@ export function buildRoadside(ground: Ground, p: Placement, pictures: Pictures):
   const y = (x: number, z: number) => ground.sample(x, z, hit).y;
 
   // Guard rail: the usual wave profile, rolled steel, dull zinc. (out from the road, height)
-  const zinc = new MeshStandardMaterial({ color: 0xb4b2ac, roughness: 0.55, metalness: 0.45, side: 2 });
+  const zinc = new MeshStandardMaterial({ color: 0xb4b2ac, roughness: 0.6, metalness: 0.22, side: 2 });
   zinc.name = 'zinc';
   zinc.onBeforeCompile = (s) => {
     s.uniforms.tMacro = { value: pictures.macro };
@@ -128,7 +127,7 @@ normal = normalize(normal + (ex * (t.x - 0.5) + ey * (t.y - 0.5)) * 2.2);`)
         wall.vertex(a.x + lx * o, ya + up, a.z + lz * o, (lx * n) / l, ny / l, (lz * n) / l);
         wall.put('uv', false, (s * r.side) / 1.9, (up < 0 ? -0.35 : 0) / 1.9 + (tv * WALL_TOP) / 1.9);
       }
-      if (row++) for (let i = 0; i < pts.length - 1; i++) { const k = wall.count - 2 * pts.length + i, n = k + pts.length; if (r.side > 0) wall.quad(k, k + 1, n + 1, n); else wall.quad(k, n, n + 1, k + 1); }
+      if (row++) for (let i = 0; i < pts.length - 1; i++) { const k = wall.count - 2 * pts.length + i, n = k + pts.length; if (r.side > 0) wall.quad(k, n, n + 1, k + 1); else wall.quad(k, k + 1, n + 1, n); }
       if (s >= r.s1) break;
     }
   }

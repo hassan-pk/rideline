@@ -5,7 +5,7 @@ import {
   type Texture, type WebGLRenderer,
 } from 'three';
 
-const BASE = import.meta.env.BASE_URL + 'textures/world/';
+const BASE = (import.meta.env?.BASE_URL ?? '/') + 'textures/world/';
 export const LAYERS = ['grass', 'dirt', 'scree', 'rock', 'gravel', 'asphalt'] as const;
 
 export async function image(name: string): Promise<HTMLImageElement> {
@@ -36,11 +36,13 @@ function macroNoise(): DataTexture {
     const sum = new Float32Array(n * n);
     let amp = 1;
     for (let cells = 4; cells <= 64; cells *= 2, amp *= 0.6) {
-      const g = Float32Array.from({ length: cells * cells }, rnd);
+      // Random slopes at the lattice points, not random values: value noise shows its squares.
+      const g = Float32Array.from({ length: cells * cells }, () => rnd() * Math.PI * 2);
+      const dot = (i: number, j: number, a: number, b: number) => { const w = g[(j % cells) * cells + (i % cells)]; return Math.cos(w) * a + Math.sin(w) * b; };
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
         const u = (x / n) * cells, v = (y / n) * cells, i = u | 0, j = v | 0, a = u - i, b = v - j;
-        const s = a * a * (3 - 2 * a), t = b * b * (3 - 2 * b), i1 = (i + 1) % cells, j1 = (j + 1) % cells;
-        sum[y * n + x] += amp * ((g[j * cells + i] * (1 - s) + g[j * cells + i1] * s) * (1 - t) + (g[j1 * cells + i] * (1 - s) + g[j1 * cells + i1] * s) * t);
+        const s = a * a * (3 - 2 * a), t = b * b * (3 - 2 * b);
+        sum[y * n + x] += amp * ((dot(i, j, a, b) * (1 - s) + dot(i + 1, j, a - 1, b) * s) * (1 - t) + (dot(i, j + 1, a, b - 1) * (1 - s) + dot(i + 1, j + 1, a - 1, b - 1) * s) * t);
       }
     }
     const sorted = Float32Array.from(sum).sort(), lo = sorted[(n * n * 0.02) | 0], hi = sorted[(n * n * 0.98) | 0];
@@ -197,21 +199,22 @@ void ground() {
   float ragged = (near.r - 0.5) * 0.9 + (macro.r - 0.5) * 0.5;
   over(2, clamp(vMixes.y + ragged * 4.0 * vMixes.y * (1.0 - vMixes.y), 0.0, 1.0), p.xz, px.xz, py.xz, c, b, h);
   over(0, clamp(vMixes.x + ragged * 4.0 * vMixes.x * (1.0 - vMixes.x), 0.0, 1.0), p.xz, px.xz, py.xz, c, b, h);
-  over(4, vMixes.z, p.xz, px.xz, py.xz, c, b, h);
+  over(4, clamp(vMixes.z - 0.5 * smoothstep(0.55, 0.85, near.b) * step(0.05, vMixes.z), 0.0, 1.0), p.xz, px.xz, py.xz, c, b, h);
   // Large, slow changes of tone: drier and greener stretches, paler soil.
   c *= mix(vec3(0.80, 0.84, 0.74), vec3(1.16, 1.10, 1.02), mix(macro.g, near.g, 0.35));
   // Low growth and bare spots, metres in size.
-  float speck = texture2D(tMacro, p.xz / 61.0 + near.gb * 0.06).b;
+  float speck = texture2D(tMacro, vec2(p.x * 0.6 - p.z * 0.8, p.x * 0.8 + p.z * 0.6) / 71.0 + near.gb * 0.06).b;
   c *= mix(vec3(1.0), mix(vec3(0.62, 0.66, 0.60), vec3(1.10, 1.07, 1.02), smoothstep(0.22, 0.55, speck)), 0.25 + 0.75 * vMixes.x);
   // Tufts too far away to be drawn one by one.
-  float tuft = texture2D(tMacro, p.zx / 14.0 + speck * 0.1).g * 0.62 + texture2D(tMacro, p.xz / 5.3).r * 0.38;
-  c *= mix(1.0, mix(0.50, 1.08, smoothstep(0.36, 0.50, tuft)), smoothstep(4.0, 30.0, vDist) * (0.15 + 0.85 * smoothstep(0.1, 0.7, vMixes.x)) * (1.0 - vMixes.z));
+  vec2 tp = mat2(0.819, 0.574, -0.574, 0.819) * p.xz;
+  float tuft = texture2D(tMacro, tp / 10.7 + near.rb * 0.12).g * 0.55 + texture2D(tMacro, tp.yx / 4.1).r * 0.45;
+  c *= mix(1.0, mix(0.60, 1.07, smoothstep(0.34, 0.54, tuft)), smoothstep(4.0, 30.0, vDist) * (0.15 + 0.85 * smoothstep(0.1, 0.7, vMixes.x)) * (1.0 - vMixes.z));
   float steep = smoothstep(0.86, 0.72, N.y + (near.b - 0.5) * 0.16 + (h - 0.5) * 0.08);
   if (steep > 0.01) {
     takeRock(p, N, px, py, 1.0);
     float a = clamp((steep * 1.7 - 0.35 + (gHeight - h) * 0.6) * 2.0, 0.0, 1.0);
-    gColor *= mix(0.82, 1.16, macro.b);
-    c = mix(c, gColor, a); b = mix(b, gBump * 1.3, a); h = mix(h, gHeight, a); sRough = mix(0.95, 0.86, a);
+    gColor *= mix(0.66, 1.08, macro.b) * mix(0.8, 1.12, texture2D(tMacro, vec2((p.x + p.z) / 90.0, p.y / 5.0)).r);
+    c = mix(c, gColor, a); b = mix(b, gBump * 1.9, a); h = mix(h, gHeight, a); sRough = mix(0.95, 0.86, a);
   }
   sOpen = (0.55 + 0.45 * smoothstep(0.0, 0.55, h)) * (1.0 - 0.6 * vMixes.w);
   c *= 1.0 - 0.5 * vMixes.w;
@@ -255,7 +258,7 @@ void ground() {
   vec3 baked = texture2D(tFar, vec2((p.x + 6918.0) / 14336.0, (p.z + 7018.0) / 14336.0)).rgb;
   vec2 g = baked.rg * 2.0 - 1.0;
   N = normalize(vec3(g.x, sqrt(max(0.02, 1.0 - dot(g, g))), g.y));
-  takeRock(p, N, px, py, 9.0); c = gColor; b = gBump * 0.9; h = gHeight;
+  takeRock(p, N, px, py, 9.0); c = gColor * vec3(1.26, 1.19, 1.10); b = gBump * 0.9; h = gHeight;
   vec3 wide = texture2D(tMacro, p.xz / 1900.0).rgb;
   c *= mix(0.72, 1.18, near.g * 0.3 + macro.b * 0.7) * mix(vec3(0.93, 0.95, 1.0), vec3(1.08, 1.0, 0.9), wide.r);
   // Bands of the rock show on the steep faces.
@@ -267,7 +270,7 @@ void ground() {
   float green = smoothstep(620.0, 180.0, p.y + (wide.g - 0.5) * 380.0);
   c = mix(c, mix(scree, dry, green), soft * 0.9);
   float wood = green * smoothstep(0.52, 0.62, macro.r * 0.6 + wide.b * 0.35 + near.b * 0.2) * smoothstep(0.62, 0.75, N.y) * smoothstep(30.0, 90.0, p.y);
-  c = mix(c, vec3(0.055, 0.072, 0.040) * mix(0.7, 1.4, near.g), wood * 0.85);
+  c = mix(c, vec3(0.085, 0.092, 0.050) * mix(0.6, 1.4, near.g), wood * 0.72);
   float snow = smoothstep(0.35, 0.62, baked.b + (h - 0.5) * 0.35 + (near.r - 0.5) * 0.25);
   c = mix(c, vec3(0.86, 0.89, 0.93), snow); b *= 1.0 - 0.75 * snow; sRough = mix(0.95, 0.7, snow);
 #endif
@@ -277,7 +280,10 @@ void ground() {
       .replace('#include <map_fragment>', 'ground(); diffuseColor.rgb = sBase;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = sRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(sNormal, 0.0)).xyz);')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= sOpen; reflectedLight.indirectSpecular *= sOpen;');
+      .replace('#include <aomap_fragment>', `// Shadows of clouds on the slopes; not close by, where the bike would not share them.
+float cloud = 0.62 * smoothstep(0.56, 0.74, texture2D(tMacro, vWorld.xz / 2600.0 + 0.23).b) * smoothstep(110.0, 320.0, vDist);
+reflectedLight.directDiffuse *= 1.0 - cloud; reflectedLight.directSpecular *= 1.0 - cloud;
+reflectedLight.indirectDiffuse *= sOpen; reflectedLight.indirectSpecular *= sOpen;`);
   };
   return m;
 }

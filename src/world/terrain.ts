@@ -100,15 +100,20 @@ export function buildLand(ground: Ground, shade: Shade, material: Material, qual
     return d;
   };
   const DIVE = 3.6;
-  const chunk = (x0: number, z0: number, size: number, cells: number) => {
-    const b = new Builder(), s = size / cells, n = cells + 1;
+  const finish = (b: Builder, name: string) => {
+    const mesh = new Mesh(b.geometry(), material);
+    mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.name = name;
+    group.add(mesh);
+  };
+  const chunk = (b: Builder, x0: number, z0: number, size: number, cells: number) => {
+    const s = size / cells, n = cells + 1, base = b.count;
     let lowest = Infinity;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = x0 + i * s, z = z0 + j * s;
       ground.sample(x, z, hit);
       let y = hit.y;
       const d = near(x, z);
-      if (d < DIVE) y -= d < 1 ? 1.2 : 0.7;
+      if (d < DIVE) y -= d < 1.2 ? 3.2 : 1.6;
       else if (Math.abs(x - pad.x) < pad.hx && Math.abs(z - pad.z) < pad.hz) y -= 0.05;
       lowest = Math.min(lowest, y);
       b.vertex(x, y, z, hit.nx, hit.ny, hit.nz);
@@ -117,39 +122,42 @@ export function buildLand(ground: Ground, shade: Shade, material: Material, qual
       b.put('mixes', true, mix[0], mix[1], mix[2], mix[3]);
     }
     for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) {
-      const k = j * n + i;
+      const k = base + j * n + i;
       // Split along the flatter diagonal.
       const f = Math.abs(b.pos[k * 3 + 1] - b.pos[(k + n + 1) * 3 + 1]) < Math.abs(b.pos[(k + 1) * 3 + 1] - b.pos[(k + n) * 3 + 1]);
       if (f) b.idx.push(k, k + n, k + n + 1, k, k + n + 1, k + 1); else b.idx.push(k, k + n, k + 1, k + 1, k + n, k + n + 1);
     }
     // A skirt hides the seams between fine and coarse chunks.
     const rim: number[] = [];
-    for (let i = 0; i < cells; i++) rim.push(i);
-    for (let j = 0; j < cells; j++) rim.push(j * n + cells);
-    for (let i = cells; i > 0; i--) rim.push(cells * n + i);
-    for (let j = cells; j > 0; j--) rim.push(j * n);
+    for (let i = 0; i < cells; i++) rim.push(base + i);
+    for (let j = 0; j < cells; j++) rim.push(base + j * n + cells);
+    for (let i = cells; i > 0; i--) rim.push(base + cells * n + i);
+    for (let j = cells; j > 0; j--) rim.push(base + j * n);
     const first = b.count, edge = size > 100 ? 4 : 1.2;
     for (const k of rim) {
       b.vertex(b.pos[k * 3], b.pos[k * 3 + 1] - edge, b.pos[k * 3 + 2], b.nor[k * 3], b.nor[k * 3 + 1], b.nor[k * 3 + 2]);
       const m = b.extra.mixes.data; b.put('mixes', true, m[k * 4], m[k * 4 + 1], m[k * 4 + 2], m[k * 4 + 3]);
     }
     for (let q = 0; q < rim.length; q++) { const r = (q + 1) % rim.length; b.quad(rim[q], rim[r], first + r, first + q); }
-    const mesh = new Mesh(b.geometry(), material);
-    mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
-    group.add(mesh);
   };
-  const split = (x: number, z: number, size: number) => {
-    const d = far(x + size / 2, z + size / 2) - size * 0.7071;
-    if (size > 300 || (size > 150 && d < 170) || (size > 75 && d < 28)) {
+  // Fine squares share a mesh of 150 m: a few more triangles out of view, far fewer draw calls.
+  const split = (x: number, z: number, size: number, block?: Builder) => {
+    const d = far(x + size / 2, z + size / 2) - size * 0.7071, b = block ?? (size <= 150 ? new Builder() : undefined);
+    if (size > 300 || (size > 150 && d < 170) || (size > 75 && d < 16)) {
       const h = size / 2;
-      split(x, z, h); split(x + h, z, h); split(x, z + h, h); split(x + h, z + h, h);
-    } else chunk(x, z, size, size > 200 ? 22 : size > 100 ? 20 : quality === 0 ? 20 : 26);
+      split(x, z, h, b); split(x + h, z, h, b); split(x, z + h, h, b); split(x + h, z + h, h, b);
+      if (b && !block) finish(b, 'land fine');
+    } else {
+      const own = b ?? new Builder();
+      chunk(own, x, z, size, size > 200 ? 20 : size > 100 ? 18 : [18, 22, 26][quality]);
+      if (!block) finish(own, 'land');
+    }
   };
   split(FIELD.x0, FIELD.z0, FIELD.size);
 
   // Strips along both roads, from under the asphalt outwards.
-  const strip = (from: number, to: number, p: typeof main, side: number, outs: number[], edge: (i: number) => number, reach: number) => {
-    const b = new Builder(); let row = -1;
+  const strip = (b: Builder, from: number, to: number, p: typeof main, side: number, outs: number[], edge: (i: number) => number, reach: number) => {
+    const base = b.count; let row = -1;
     for (let i = from; ;) {
       const k = p.k[i], e = edge(i);
       const limit = k * side > 0.02 ? 1 / Math.abs(k) - 0.15 : Infinity; // not beyond the centre of a hairpin
@@ -166,24 +174,31 @@ export function buildLand(ground: Ground, shade: Shade, material: Material, qual
         b.vertex(x, y, z, hit.nx, hit.ny, hit.nz);
         const n = 0.8 * noise(x / 2.3, z / 2.3);
         cover(x, z, hit.ny, hit.surface === 'asphalt' ? 1 : 1 - smooth(reach, reach + 1.6, outs[a] + n), shade.at(x, z), mix);
+        if (other && outs[a] < 0) { // packed wheel tracks, loose stones between and beside them
+          const o1 = 2.3 + outs[a], track = Math.max(0, 1 - Math.abs(o1 - 0.8) / 0.55);
+          mix[2] = 1 - 0.62 * track;
+        }
         b.put('mixes', true, mix[0], mix[1], mix[2], mix[3]);
       }
-      const w = outs.length, r = b.count / w - 1;
+      const w = outs.length, r = (b.count - base) / w - 1;
       if (row >= 0) for (let a = 0; a < w - 1; a++) {
-        const q = r * w + a, l = row * w + a;
+        const q = base + r * w + a, l = base + row * w + a;
         if (side > 0) b.quad(l, q, q + 1, l + 1); else b.quad(l, l + 1, q + 1, q);
       }
       row = r;
       if (i >= to) break;
-      i = Math.min(to, i + (Math.abs(k) > 0.03 ? 1 : Math.abs(k) > 0.012 ? 2 : 3));
+      i = Math.min(to, i + p.stride(i));
     }
-    const mesh = new Mesh(b.geometry(), material);
-    mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.name = 'verge';
-    group.add(mesh);
   };
-  const LEN = 164, wide = [-0.12, 0.25, 0.7, 1.2, 1.8, 2.5, 3.3, 4.4, 5.9, 8.0];
-  for (let i = 0; i < main.count; i += LEN) for (const side of [1, -1]) strip(i, Math.min(main.count, i + LEN), main, side, wide, (k) => main.half[k], SHOULDER - 0.1);
-  for (const side of [1, -1]) strip(0, branch.count, branch, side, [-2.3, -1.5, -0.7, 0, 0.4, 1.1, 1.9, 2.8, 4.2, 6.6], () => 2.3, 0.1);
+  const LEN = 202, wide = [-0.12, 0.2, 0.6, 1.2, 1.5, 1.85, 2.25, 2.75, 3.2, 3.6, 3.95, 4.4, 5.3, 6.6, 8.6];
+  for (let i = 0; i < main.count; i += LEN) {
+    const b = new Builder();
+    for (const side of [1, -1]) strip(b, i, Math.min(main.count, i + LEN), main, side, wide, (k) => main.half[k], SHOULDER - 0.1);
+    finish(b, 'verge');
+  }
+  const lane = new Builder();
+  for (const side of [1, -1]) strip(lane, 0, branch.count, branch, side, [-2.3, -1.85, -1.5, -1.1, -0.6, 0, 0.4, 1.1, 1.9, 2.8, 4.2, 6.6], () => 2.3, 0.1);
+  finish(lane, 'gravel road');
   return group;
 }
 
@@ -208,7 +223,7 @@ export function buildMountains(h: Heights, material: Material, quality: number):
     const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * M + i, d = h.data;
     return (d[k] * (1 - a) + d[k + 1] * a) * (1 - b) + (d[k + M] * (1 - a) + d[k + M + 1] * a) * b;
   };
-  const SECTORS = 12, per = [22, 34, 44][quality], rings = [40, 58, 72][quality];
+  const SECTORS = 8, per = [30, 42, 64][quality], rings = [36, 48, 72][quality];
   const radius = (r: number) => half - 25 + (r < 6 ? r * 12 : 72 + (6500 - 72) * Math.pow((r - 6) / (rings - 6), 1.45));
   for (let s = 0; s < SECTORS; s++) {
     const b = new Builder();
@@ -252,7 +267,7 @@ export function buildRiver(ground: Ground, p: Pictures, time: { value: number })
     for (const [a, c] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (depth(x + a * S, z + c * S) > 0) wet = true;
     if (wet) b.quad(vert(i, j), vert(i, j + 1), vert(i + 1, j + 1), vert(i + 1, j));
   }
-  const m = new MeshStandardMaterial({ color: new Color().setRGB(0.035, 0.125, 0.135), roughness: 0.12, metalness: 0, transparent: true, envMapIntensity: 0.55 });
+  const m = new MeshStandardMaterial({ color: new Color().setRGB(0.055, 0.115, 0.112), roughness: 0.12, metalness: 0, transparent: true, envMapIntensity: 0.55 });
   m.name = 'water';
   m.onBeforeCompile = (s) => {
     s.uniforms.tMacro = { value: p.macro }; s.uniforms.time = time;
@@ -262,10 +277,10 @@ export function buildRiver(ground: Ground, p: Pictures, time: { value: number })
       .replace('#include <map_fragment>', `
 float run = time * 1.1 * vDeep.y;
 vec2 q = vP.xz * vec2(1.0, 0.55);
-vec4 w1 = texture2D(tMacro, (q + vec2(0.3 * sin(time * 0.3), run)) / 13.0), w2 = texture2D(tMacro, (q.yx * 1.3 + vec2(run * 1.6, 2.0)) / 7.3);
-vec4 w3 = texture2D(tMacro, (q + vec2(2.0, run * 1.3)) / 47.0);
+vec4 w1 = texture2D(tMacro, (q + vec2(0.3 * sin(time * 0.3), run)) / 5.1), w2 = texture2D(tMacro, (q.yx * 1.3 + vec2(run * 1.6, 2.0)) / 3.3);
+vec4 w3 = texture2D(tMacro, (q + vec2(2.0, run * 1.3)) / 19.0);
 float still = 0.25 + 0.75 * vDeep.y;
-float foam = smoothstep(0.62, 0.80, w1.b * 0.5 + w2.g * 0.35 + w3.r * 0.35) * smoothstep(1.1, 0.35, vDeep.x) * vDeep.y;
+float foam = smoothstep(0.66, 0.84, w1.b * 0.5 + w2.g * 0.35 + w3.r * 0.35) * smoothstep(1.1, 0.35, vDeep.x) * vDeep.y;
 foam = max(foam, 0.7 * smoothstep(0.16, 0.02, vDeep.x + 0.10 * (w1.r - 0.5)) * vDeep.y);
 diffuseColor.rgb = mix(vec3(0.15, 0.21, 0.18), diffuseColor.rgb, smoothstep(0.1, 1.0, vDeep.x));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.80, 0.80), foam);

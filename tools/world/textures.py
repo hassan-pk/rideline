@@ -222,6 +222,10 @@ def clouds():
     lum = c @ np.array([.21, .72, .07]); sat = c[..., 2] / np.maximum(c[..., 0], 1e-4)
     np.save(os.path.join(DL, 'sky.npy'), c); print('blue/red', np.percentile(sat, [2, 10, 30, 50, 70, 90]), 'lum', np.percentile(lum, [5, 50, 90, 99]))
     cover = np.clip((2.35 - sat) / 1.25, 0, 1); bright = np.clip(lum / np.percentile(lum[cover > .5], 93), 0, 1) ** .6
+    # The shaded middle of a cloud is as blue as the sky: close such holes.
+    pad = Image.fromarray((np.pad(cover, 90, mode='wrap') * 255).astype(np.uint8))
+    soft = lambda r: np.asarray(pad.filter(ImageFilter.GaussianBlur(r))).astype(np.float32)[90:-90, 90:-90] / 255
+    cover = np.maximum(cover, np.clip((soft(26) - 0.42) * 4, 0, 1) * np.clip((soft(5) - 0.05) * 5, 0, 1))
     a = np.stack([cover, bright, np.zeros_like(bright)], -1)
     im = Image.fromarray((a * 255).astype(np.uint8)).resize((1024, 512), Image.LANCZOS); q = os.path.join(OUT, 'clouds.webp'); im.save(q, quality=84, method=6); print('clouds', os.path.getsize(q) // 1024, 'KB')
 
