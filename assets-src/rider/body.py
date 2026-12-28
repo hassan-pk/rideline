@@ -12,19 +12,24 @@ def split(p):
 
 # --- jacket ---------------------------------------------------------------------------------------------------------
 TORSO = Loft([
-    (.86, 0, 0, .186, .186, .108, .124), (.92, 0, 0, .188, .188, .115, .128), (1.00, 0, 0, .179, .179, .122, .117),
+    (.83, 0, 0, .190, .190, .110, .134), (.86, 0, 0, .193, .193, .114, .135), (.92, 0, 0, .192, .192, .119, .133), (1.00, 0, 0, .179, .179, .122, .117),
     (1.08, 0, 0, .168, .168, .124, .105), (1.16, 0, 0, .171, .171, .131, .113), (1.25, 0, 0, .185, .185, .139, .130),
     (1.33, 0, 0, .195, .195, .136, .141), (1.40, 0, 0, .186, .186, .115, .134), (1.445, 0, -.004, .156, .156, .092, .113),
     (1.48, 0, -.007, .112, .112, .080, .092), (1.51, 0, -.004, .087, .087, .080, .083), (1.56, 0, 0, .084, .084, .083, .081)], 2.35)
 ARM = Loft([
     (.06, 1.402, -.010, .062, .070, .080, .085), (.180, 1.410, -.011, .072, .080, .081, .084), (.25, 1.418, -.014, .068, .070, .071, .073),
     (.33, 1.42, -.017, .061, .063, .063, .064), (.42, 1.42, -.02, .057, .059, .059, .062), (.47, 1.42, -.02, .057, .058, .056, .066),
-    (.54, 1.42, -.018, .055, .056, .057, .057), (.62, 1.42, -.014, .049, .050, .050, .050), (.70, 1.42, -.012, .040, .040, .043, .043)], 2.1)
+    (.54, 1.42, -.018, .055, .056, .057, .057), (.62, 1.42, -.013, .047, .048, .048, .048), (.70, 1.42, -.012, .040, .040, .043, .043)], 2.1)
+
+
+def hem(z):
+    """Lower edge: long at the back, short in front, where the thighs come up on the bike."""
+    return .862 + .083 * sstep(z, -.04, .10)
 
 
 def jacket_base(p):
     x, y, z = split(p)
-    t = smax(TORSO(y, p[..., 0], z), .885 + .06 * sstep(z, -.02, .10) - y, .012)
+    t = smax(TORSO(y, p[..., 0], z), hem(z) - y, .008)
     t = smax(t, y - 1.545 + .12 * z, .012)
     a = np.maximum(ARM(x, y, z), x - .702)
     d = smin(t, a, .055)
@@ -128,24 +133,29 @@ def jacket_h(q):
     h = h - .0018 * groove(y - 1.012, .0018) * strap(x, .105) * ~fr
     h = h + .0020 * strap(x - .315, .0085) * (z > -.03) + .0020 * strap(x - .585, .0085) * (z < .02)
     h = h + .0020 * strap(y - 1.105 - .02 * sstep(z, -.1, .1), .010) * (f_side(q) < .010)
+    h = h - .0016 * groove(y - hem(z) - .012, .0018)
     # seam along the back of the arm and round the armhole
     h = h - .0015 * groove(y - 1.452, .0018) * (z < 0) * (x > .28) * (x < .40)
     return h
 
 
-def jacket_col(q):
+def jacket_col(q, mat):
     """Colour, roughness, metal. The main cloth stays pale grey: the material's colour tints it."""
     x, y, z = split(q)
     dirt = N3(q * 9) * .5 + N2(q * 31) * .3
     main = .93 + .05 * dirt + .05 * weave(q)
     col = np.repeat(main[..., None], 3, -1)
     dark = c3('35322f') * (1 + .12 * dirt + .20 * weave(q))[..., None]
-    k = np.minimum.reduce([f_shoulder(q), f_elbow(q), f_side(q), f_collar(q)]) < 0
+    # the face decides, not the place: next to a curved line the two differ by a hair
+    k = mat == 1
     col = np.where(k[..., None], dark, col)
-    cup = np.maximum(sstep(-f_elbow(q), .015, .018), sstep(-f_shoulder(q), .015, .018))[..., None]
+    # a dark thread along the panel lines; it also keeps the pale cloth from bleeding into the dark faces
+    line = np.minimum.reduce([np.abs(f) for f in (f_shoulder(q), f_elbow(q), f_side(q), f_collar(q))])
+    col = np.where(((line < .0026) & ~k)[..., None], dark * .8, col)
+    cup = k[..., None] * np.maximum(sstep(-f_elbow(q), .015, .018), sstep(-f_shoulder(q), .015, .018))[..., None]
     col = col * (1 - .28 * cup)
     # the turned-in edge of the hem
-    col = np.where((y < .8895 + .06 * sstep(z, -.02, .10))[..., None], dark * .7, col)
+    col = np.where((y < hem(z) + .010)[..., None], dark * .4, col)
     zp = ((np.abs(q[..., 0]) < .009) & (z > 0) & (y < 1.55))[..., None]
     col = np.where(zp, c3('2a2826') * (1 + .8 * zipper(q[..., 0], y))[..., None], col)
     st = (strap(x - .315, .0085) * (z > -.03) + strap(x - .585, .0085) * (z < .02) + strap(y - 1.105 - .02 * sstep(z, -.1, .1), .010) * (f_side(q) < .010)) > .5
@@ -165,18 +175,18 @@ def jacket_extra(q):
 
 def jacket_pin(q):
     x, y, z = split(q)
-    p = np.maximum.reduce([sstep(x, .655, .69), 1 - sstep(y, .91, .95), sstep(y, 1.45, 1.49) * (x < .13)])
+    p = np.maximum.reduce([sstep(x, .605, .640), 1 - sstep(y, .89, .93), sstep(y, 1.45, 1.49) * (x < .13)])
     for f in (f_shoulder(q), f_elbow(q), f_backpad(q)):
         p = np.maximum(p, .93 * sstep(-f, .0, .014))
     return p
 
 
 # --- trousers -------------------------------------------------------------------------------------------------------
-PELVIS = Loft([(.80, 0, -.005, .165, .165, .075, .098), (.88, 0, -.004, .178, .178, .098, .124), (.95, 0, 0, .174, .174, .103, .116), (1.06, 0, 0, .150, .150, .102, .090)], 2.4)
+PELVIS = Loft([(.80, 0, -.005, .165, .165, .075, .098), (.88, 0, -.004, .171, .171, .094, .117), (.95, 0, 0, .165, .165, .097, .106), (1.06, 0, 0, .145, .145, .095, .085)], 2.4)
 LEG = Loft([
     (.31, .104, -.010, .050, .048, .048, .056), (.355, .103, -.010, .056, .054, .054, .062), (.385, .102, -.008, .068, .065, .064, .074), (.43, .101, -.003, .069, .066, .068, .074),
     (.505, .100, .006, .070, .067, .080, .066), (.60, .098, .004, .075, .070, .080, .074), (.70, .095, .001, .082, .077, .086, .086),
-    (.82, .092, 0, .090, .082, .094, .102), (.93, .090, 0, .092, .083, .095, .105), (1.0, .085, 0, .080, .080, .080, .080)], 2.15)
+    (.82, .092, 0, .087, .082, .092, .101), (.93, .086, 0, .080, .080, .086, .095), (1.0, .080, 0, .070, .070, .070, .070)], 2.15)
 
 
 def trousers_base(p):
@@ -241,7 +251,7 @@ def trousers_extra(q):
 
 def trousers_pin(q):
     x, y, z = split(q)
-    p = np.maximum(1 - sstep(y, .345, .37), sstep(y, .95, .98))
+    p = np.maximum(1 - sstep(y, .345, .37), sstep(y, .83, .90))
     return np.maximum(p, .95 * sstep(-f_knee(q), 0, .016))
 
 
@@ -378,7 +388,6 @@ def gloves_base(p):
     # knuckle guard
     d = smin(d, ellipsoid(q, (.793, 1.4355, -.011), (.021, .0090, .042), 2.8), .003)
     c = np.maximum(CUFF(x, y, z), np.maximum(.632 - x, x - .745))
-    c = smax(c, -np.maximum(CUFF(x, y, z) + .004, x - .645), .002)
     c -= .0030 * strap(x - .7165, .0085, .002) + .0025 * (1 - sstep(x, .637, .643))
     return smin(d, c, .010)
 
@@ -460,15 +469,24 @@ def helmet_base(p):
     d = s - .0045 * sstep(.052 - .10 * np.abs(z), -.004, .004) * sstep(y, 1.70, 1.74) * 0
     d -= .0055 * sstep(-rect2(x, y - 1.742, .070 - .25 * (1.742 - y), .030, .014), 0, .008) * (z < -.03)
     d -= .0045 * sstep(-rect2(x, y - 1.600, .040, .020, .010), 0, .006) * (z > .10)
-    d = smax(d, -smax(window(p), -(s + .016), .003), .003)
+    d = smax(d, -smax(window(p), -(s + .019), .003), .003)
     # vents: chin, sides of the chin, two exhausts at the back, two on top
     v = np.maximum(rect2(x, y - 1.600, .028, .0075, .004), .10 - z)
     v = np.minimum(v, np.maximum(rect2(x - .058, y - 1.603 - .2 * (x - .058), .011, .006, .003), .10 - z))
-    v = np.minimum(v, np.maximum(rect2(x - .030, y - 1.735 - .25 * (x - .030), .022, .0055, .003), z + .03))
+    v = np.minimum(v, np.maximum(np.minimum(rect2(x, y - 1.7475, .040, .0040, .003), rect2(x, y - 1.7330, .034, .0040, .003)), z + .03))
     d = smax(d, -np.maximum(v, -(s + .010)), .0025)
     # opening for the neck
     d = smax(d, -np.maximum(ellipsoid(q, (0, 1.60, -.005), (.090, .10, .108), 2.3), y - 1.68), .006)
     return smin(d, peak(p), .0015)
+
+
+def helmet_solid(p):
+    """The same helmet without an inside, for the simple level: thin walls do not survive with few triangles."""
+    x, y, z = hsplit(p)
+    s = shell(p)
+    d = s - .0055 * sstep(-rect2(x, y - 1.742, .070 - .25 * (1.742 - y), .030, .014), 0, .008) * (z < -.03)
+    d = smax(d, -smax(window(p), -(s + .012), .003), .003)
+    return smin(d, peak(p) - .002, .003)
 
 
 def visor_base(p):
@@ -501,7 +519,7 @@ def helmet_col(q):
     col = np.where(((x < .026) & (y > 1.70) & (z < .10))[..., None], dark, col)
     col = np.where(((np.abs(x - .031) < .0022) & (y > 1.70) & (z < .10))[..., None], rust, col)
     rim = y < 1.583 + .10 * np.clip(-z - .02, 0, 1)
-    pk = peak(q) < .0012
+    pk = peak(q) < .0035
     deep = s < -.0035
     flat = rim | pk | deep | ((rect2(x, y - 1.600, .040, .020, .010) < 0) & (z > .10)) | ((rect2(x, y - 1.742, .070 - .25 * (1.742 - y), .030, .014) < .001) & (z < -.03))
     col = np.where(flat[..., None], c3('2b2a29') * (1 + .06 * dirt)[..., None], col)
@@ -514,7 +532,7 @@ def neck_base(p):
 
 
 # --- which material a face gets (jacket only: a cut in the mesh, so that the line is sharp) ---------------------------
-PIPE = .0055
+PIPE = .0046
 
 
 def jacket_cuts(q):
@@ -522,7 +540,7 @@ def jacket_cuts(q):
     x, y, z = split(q)
     y0 = f_yoke(q)
     c = dict(shoulder=f_shoulder(q), elbow=f_elbow(q), side=f_side(q), collar=f_collar(q))
-    c |= dict(band0=np.maximum(y0 - PIPE, x - .26), band1=np.maximum(y0 + PIPE, x - .26), ring0=x - .352 + PIPE, ring1=x - .352 - PIPE)
+    c |= dict(band0=np.maximum(y0 - PIPE, x - .212), band1=np.maximum(y0 + PIPE, x - .212), ring0=x - .352 + PIPE, ring1=x - .352 - PIPE)
     c['gap'] = np.maximum(np.maximum(x - .015, np.abs(y0) - .012), -z)
     return c
 
@@ -532,10 +550,10 @@ def jacket_mat(q):
     m = np.zeros(q.shape[0], int)
     dark = np.minimum.reduce([c['shoulder'], c['elbow'], c['side'], c['collar']]) < 0
     m[dark] = 1
-    band = (c['band0'] < 0) & (c['band1'] > 0) & (np.abs(q[:, 0]) < .25) & (c['gap'] > 0)
+    band = (c['band0'] < 0) & (c['band1'] > 0) & (np.abs(q[:, 0]) < .212) & (c['gap'] > 0)
     ring = (c['ring0'] > 0) & (c['ring1'] < 0)
     m[(band | ring) & ~dark] = 2
     return m
 
 
-TRIM = c3('c9c9c2')
+TRIM = c3('aeaea8')

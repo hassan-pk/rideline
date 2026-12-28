@@ -9,10 +9,10 @@ const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = .62; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
 document.body.append(r.domElement);
 const scene = new T.Scene(), sun = new T.Vector3(.55, .62, -.55).normalize();
-const sky = new Sky(); sky.scale.setScalar(1000); const u = sky.material.uniforms; u.turbidity.value = 3; u.rayleigh.value = 1.2; u.mieCoefficient.value = .003; u.mieDirectionalG.value = .7; u.sunPosition.value.copy(sun);
+const sky = new Sky(); sky.scale.setScalar(1000); const u = sky.material.uniforms; u.turbidity.value = 3; u.rayleigh.value = 1.2; u.mieCoefficient.value = .003; u.mieDirectionalG.value = .7; u.sunPosition.value.copy(sun); u.showSunDisc.value = 0; // the disc is too bright for the reflection map, the lamp stands for it
 const pm = new T.PMREMGenerator(r), es = new T.Scene(); es.add(sky);
 const eg = new T.Mesh(new T.CircleGeometry(400, 32), new T.MeshBasicMaterial({ color: 0x55503f })); eg.rotation.x = -Math.PI / 2; eg.position.y = -2; es.add(eg);
-scene.environment = pm.fromScene(es, 0, .1, 2000).texture; scene.environmentIntensity = .75;
+scene.environment = pm.fromScene(es, 0, .1, 2000).texture; scene.environmentIntensity = 1.15;
 scene.background = new T.Color(0x9fb0bd); scene.fog = new T.Fog(0x9fb0bd, 15, 60);
 const key = new T.DirectionalLight(0xffe9cc, 3.4); key.position.copy(sun).multiplyScalar(6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
 Object.assign(key.shadow.camera, { left: -1.7, right: 1.7, top: 2, bottom: -1.7, near: .5, far: 14 }); key.shadow.bias = -.0004; key.shadow.normalBias = .012; scene.add(key, key.target); key.target.position.set(0, .8, 0);

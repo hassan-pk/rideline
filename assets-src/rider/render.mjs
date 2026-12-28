@@ -22,6 +22,10 @@ export const SHOTS = {
   shoulder: { pose: 'ride', from: [1.0, 1.75, -.4], at: [.15, 1.3, .45], fov: 34 },
   knee: { pose: 'ride', from: [1.2, .9, 1.4], at: [.15, .6, .45], fov: 34, light: [.5, .7, .6] },
   helmet: { pose: 'ride', from: [.9, 1.75, 1.5], at: [0, 1.58, .5], fov: 24, light: [.5, .7, .6] },
+  seat: { pose: 'stand', from: [.5, 1.0, -1.6], at: [0, .98, .2], fov: 30, bikeOn: false },
+  spot: { pose: 'ride', from: [1.0, 1.95, .25], at: [.16, 1.36, .42], fov: 14 },
+  hem: { pose: 'stand', from: [.35, 1.0, -1.2], at: [.05, 1.1, .1], fov: 16, bikeOn: false },
+  thighs: { pose: 'ride', from: [1.0, 1.7, 1.3], at: [0, .85, .5], fov: 32, bikeOn: false, light: [.5, .7, .6] },
   helmetback: { pose: 'ride', from: [.55, 1.75, -.75], at: [0, 1.5, .4], fov: 32 },
 };
 const mime = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.glb': 'model/gltf-binary' };

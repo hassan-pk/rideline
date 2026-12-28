@@ -7,7 +7,7 @@ import numpy as np
 from sdf import edges, scatter, normals
 
 
-def fold(V, F, grid, extra, axis, pin, stiff=0.16, inner=-0.009, outer=0.018, steps=900, seed=3, twist=0.0):
+def fold(V, F, grid, extra, axis, pin, stiff=0.14, inner=-0.009, outer=0.018, steps=900, seed=3, twist=0.0):
     """extra: how much longer the fabric is along `axis` at each vertex; pin: 0 free .. 1 fixed."""
     n = len(V)
     E = np.concatenate([edges(F), F[:, [0, 2]], F[:, [1, 3]]])

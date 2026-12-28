@@ -3,7 +3,7 @@ import numpy as np
 from sdf import sstep
 
 SH, EL, WR, KN, FT = (.182, 1.42, -.012), (.46, 1.42, -.020), (.715, 1.42, -.012), (.803, 1.424, -.012), (.838, 1.398, -.012)
-HP, KE, AN, BA, TO = (.092, .93, 0.), (.100, .505, .012), (.105, .105, -.022), (.115, .042, .112), (.116, .038, .205)
+HP, KE, AN, BA, TO = (.092, .93, 0.), (.100, .505, .012), (.105, .105, -.022), (.115, .042, .112), (.1155, .042, .205)
 
 # name: (parent, head, tail, direction of local Z). Local X is the hinge of the limbs.
 BONES = {
@@ -75,10 +75,13 @@ def weights(q, part):
         w = .062 - .022 * fr
         c = .505 - .004 * fr
         sh = 1 - sstep(y, c - w, c + w)
-        c, w = .885 + .035 * fr, .085 - .02 * fr
-        th = (1 - sstep(y, c - w, c + w)) * np.maximum(sstep(x, .0, .045), 1 - sstep(y, .74, .83))
+        c, w = .860 + .060 * fr, .080 - .015 * fr
+        # the cloth between the legs belongs to both of them and a little to the hips
+        th = (1 - sstep(y, c - w, c + w)) * np.maximum(.55 + .45 * sstep(x, 0, .07), 1 - sstep(y, .66, .80))
+        both = sstep(q[:, 0], -.035, .035) * (y > .74) + left * (y <= .74)
         put('shin', sh); base -= sh
-        put('thigh', base * th)
+        W[:, I['thigh_l']] = base * th * both
+        W[:, I['thigh_r']] = base * th * (1 - both)
         W[:, I['hips']] = base * (1 - th)
     elif part == 'boots':
         s = y - .12 + .25 * (z + .02)
