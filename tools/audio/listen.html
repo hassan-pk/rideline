@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Sound test</title>
+<style>body{font:16px/1.5 system-ui;max-width:44rem;margin:2rem auto;padding:0 1rem}label{display:grid;grid-template-columns:8rem 1fr 5rem;gap:1rem;align-items:center}button{margin:.3rem .3rem .3rem 0;padding:.5rem .9rem}pre{background:#eee;padding:.6rem}</style>
+<h1>Sound test</h1><p>Run <code>npx vite</code>, open <code>/tools/audio/listen.html</code> and press a button first: browsers want a touch before they play.</p>
+<div id="buttons"></div><div id="sliders"></div>
+<p><label>Ground <select id="surface"><option>asphalt<option>wet<option>gravel<option>dirt<option>grass<option>rock</select></label></p>
+<p><input type="checkbox" id="engineOn" checked> engine &nbsp; <input type="checkbox" id="firstPerson"> first person &nbsp; <input type="checkbox" id="airborne"> in the air &nbsp; <input type="checkbox" id="coupled" checked> load follows throttle</p><pre id="show"></pre>
+<script type="module">
+import { RideAudio } from '../../src/audio/audio.ts';
+import { ENGINE, bend, engineGains } from '../../src/audio/mix.ts';
+const audio = new RideAudio('/audio/'), $ = id => document.getElementById(id), values = {}; void audio.load();
+for (const [name, min, max, start, step] of [['rpm', 700, 6000, 930, 10], ['throttle', 0, 1, 0, .01], ['load', -1, 1, 0, .01], ['speed', 0, 50, 0, .5], ['slip', 0, 1, 0, .01], ['sliding', 0, 1, 0, .01], ['mountain', 0, 1, 1, .01], ['stream', 0, 1, 0, .01]]) {
+  const l = document.createElement('label'), i = Object.assign(document.createElement('input'), { type: 'range', min, max, step, value: start }), o = document.createElement('output'); l.append(name, i, o); $('sliders').append(l); values[name] = i; const show = () => { o.value = i.value; }; show(); i.addEventListener('input', () => { audio.wake(); show(); });
+}
+for (const [name, act] of [['Wake', () => {}], ['Start', () => { $('engineOn').checked = true; audio.start(); }], ['Stop', () => { $('engineOn').checked = false; audio.stop(); }], ['Gear', () => audio.shift()], ['Pop', () => audio.pop()], ['Clunk soft', () => audio.clunk(.3)], ['Clunk hard', () => audio.clunk(1)], ['Crash small', () => audio.crash(.2)], ['Crash big', () => audio.crash(1)], ['Click', () => audio.click()], ['Mute', () => audio.mute(true)], ['Unmute', () => audio.mute(false)], ['Sleep', () => audio.sleep(true)], ['Wake up', () => audio.sleep(false)]])
+  $('buttons').append(Object.assign(document.createElement('button'), { textContent: name, onclick: () => { audio.wake(); act(); } }));
+let last = performance.now(); const gains = new Float32Array(ENGINE.length);
+requestAnimationFrame(function frame(t) {
+  const v = Object.fromEntries(Object.entries(values).map(([k, i]) => [k, +i.value])), load = $('coupled').checked ? v.throttle * 1.6 - .6 : v.load;
+  audio.ambience(v.mountain, v.stream); audio.update({ rpm: v.rpm, throttle: v.throttle, load, speed: v.speed, surface: $('surface').value, slip: v.slip, sliding: v.sliding, airborne: $('airborne').checked, firstPerson: $('firstPerson').checked, engineOn: $('engineOn').checked }, (t - last) / 1000); last = t;
+  engineGains(v.rpm, load, gains); $('show').textContent = ENGINE.map((n, i) => `${n.padEnd(16)} gain ${gains[i].toFixed(2)}  bend ${bend(i, v.rpm).toFixed(2)}`).join('\n'); requestAnimationFrame(frame);
+});
+</script></html>
