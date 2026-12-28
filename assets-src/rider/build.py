@@ -1,4 +1,4 @@
-"""Builds public/models/rider.glb and rider_lod.glb.   python build.py [--draft] [--full | --lod]
+"""Builds public/models/rider.glb and rider_lod.glb.   python build.py [--draft] [--full | --lod] [--touring]
 
 1. volumes as distance fields -> dense meshes, cloth simulated (cached in .cache, one process per part)
 2. low meshes: decimated, cut along the panel lines, unwrapped
@@ -11,9 +11,12 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 # a process started from inside Blender inherits its script folders, which hide the real module
 sys.path[:] = [HERE] + [p for p in sys.path if os.sep + 'scripts' + os.sep not in p]
-import body as B, bake, cloth, rig
+import body, cruiser, bake, cloth, rig
 from sdf import Grid, surface_nets, sstep, normals
 
+# the outfit: cruiser is the rider of the game, touring stays for later bikes
+GEAR = 'touring' if '--touring' in sys.argv else 'cruiser'
+B = body if GEAR == 'touring' else cruiser
 CACHE = os.path.join(HERE, '.cache')
 OUT = os.path.join(HERE, '..', '..', 'public', 'models')
 DRAFT = '--draft' in sys.argv
@@ -33,8 +36,9 @@ PARTS = {
     'visor': (B.visor_base, (-.15, 1.555, .0), (.15, 1.755, .24), .0024),
     'neck': (B.neck_base, (-.09, 1.47, -.09), (.09, 1.66, .10), .008),
 }
-FULL = dict(jacket=4950, trousers=3300, boots=1650, buckles=170, gloves=2250, helmet=3500, visor=380, neck=110)
-LOD = dict(jacket=860, trousers=560, boots=250, gloves=290, helmet=640, visor=80, neck=40)
+for _p, (_lo, _hi) in getattr(B, 'BOXES', {}).items():
+    PARTS[_p] = (PARTS[_p][0], _lo, _hi, PARTS[_p][3])
+FULL, LOD = B.FULL, B.LOD
 MIRRORED = ('boots', 'buckles', 'gloves')
 ATLAS = dict(jacket=0, trousers=0, neck=0, boots=1, buckles=1, gloves=1, helmet=1)
 DETAIL = dict(jacket=1.0, trousers=.88, neck=.3, boots=.95, buckles=.8, gloves=1.5, helmet=1.0)
@@ -60,12 +64,12 @@ def dense(part):
     """Dense mesh of one part: x is the final place, q the place on the plain shape."""
     fn, lo, hi, h = PARTS[part]
     src = b''.join(open(os.path.join(HERE, f), 'rb').read() for f in ('sdf.py', 'cloth.py'))
-    text = open(os.path.join(HERE, 'body.py')).read()
+    text = open(B.__file__).read()
     # only this part's section of body.py decides if it must be computed again
     sect = dict(jacket='jacket', trousers='trousers', boots='boots', buckles='boots', gloves='gloves', helmet='helmet', helmet_lod='helmet', visor='helmet', neck='helmet')[part]
     keep = [s for s in text.split('\n# --- ') if s.startswith(sect)]
-    sig = hashlib.sha1(src + ''.join(keep).encode() + repr((lo, hi, h)).encode() + open(__file__, 'rb').read().split(b'def dense')[1].split(b'\ndef ')[0]).hexdigest()[:12]
-    path = os.path.join(CACHE, f'{part}-{sig}.npz')
+    sig = hashlib.sha1(src + ''.join(keep).encode() + repr((GEAR, lo, hi, h)).encode() + open(__file__, 'rb').read().split(b'def dense')[1].split(b'\ndef ')[0]).hexdigest()[:12]
+    path = os.path.join(CACHE, f'{GEAR}-{part}-{sig}.npz')
     if os.path.exists(path):
         return path
     V, F = surface_nets(Grid(fn, lo, hi, h))
@@ -75,10 +79,10 @@ def dense(part):
             a = sstep(np.abs(V[:, 0]), .17, .24)
             ax[:, 0], ax[:, 1] = a * np.sign(V[:, 0]), 1 - a
             ax /= np.linalg.norm(ax, axis=1)[:, None]
-            X = cloth.fold(V, F, Grid(fn, lo, hi, .006), B.jacket_extra(V), ax, B.jacket_pin(V), twist=.5, seed=5)
+            X = cloth.fold(V, F, Grid(fn, lo, hi, .006), B.jacket_extra(V), ax, B.jacket_pin(V), **B.FOLD['jacket'])
         else:
             ax[:, 1] = 1
-            X = cloth.fold(V, F, Grid(fn, lo, hi, .006), B.trousers_extra(V), ax, B.trousers_pin(V), twist=.4, seed=8)
+            X = cloth.fold(V, F, Grid(fn, lo, hi, .006), B.trousers_extra(V), ax, B.trousers_pin(V), **B.FOLD['trousers'])
         F, (x, q) = subdivide(X, F, V)
         x = x + normals(x, F) * (B.jacket_raise if part == 'jacket' else B.trousers_raise)(q)[:, None]
     else:
@@ -90,6 +94,8 @@ def dense(part):
 
 def hidden(part, q, n):
     """Faces nobody can see; they are removed before the triangles are shared out."""
+    if hasattr(B, 'hidden'):
+        return B.hidden(part, q, n)
     x, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]
     if part == 'jacket':
         return (x > .672) | ((n[:, 1] < -.6) & (y < .97) & (y < .90) & (x < .165)) | ((y > 1.52) & (n[:, 1] > .8) & (np.hypot(x, z) < .058))
@@ -131,7 +137,7 @@ def low_mesh(part, D, target, tol, full):
     mat = np.full(len(T), dict(trousers=1, neck=1, boots=3, gloves=3, buckles=3, helmet=4, visor=5).get(part, 0))
     if part == 'jacket':
         locked = np.zeros(len(V), bool)
-        for k in B.jacket_cuts(q[:1]) if full else ('shoulder', 'elbow', 'side', 'collar'):
+        for k in B.jacket_cuts(q[:1]) if full else B.LOD_CUTS:
             V, T, q, locked = bake.cut(V, T, q, lambda a, k=k: B.jacket_cuts(a)[k], D, 3e-4 if k[:4] in ('band', 'ring') else tol, locked)
         a = V[T]
         T = T[np.linalg.norm(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), axis=1) > 1e-9]
@@ -140,7 +146,7 @@ def low_mesh(part, D, target, tol, full):
             mat[mat == 2] = 0
     n = D.at(V, normals(V, T))[1]
     if part == 'visor':  # one even curve, for quiet reflections
-        n = np.stack([V[:, 0] / .0161, (V[:, 1] - 1.660) / .040, (V[:, 2] + .02) / .040], 1)
+        n = np.stack([V[:, 0] / .0161, (V[:, 1] - 1.686 + B.HY) / .040, (V[:, 2] + .02) / .040], 1)
         n /= np.linalg.norm(n, axis=1, keepdims=True)
     return dict(part=part, V=V, T=T, q=q, n=n, mat=mat)
 
@@ -345,6 +351,8 @@ def textures(Ls, D, ao, size, name):
             near = np.clip(-(h0 + .0002) / .0018, 0, 1)
             c = c * (1 - .45 * near)[:, None]
         v = np.clip(cav / .006, -1, 1)
+        if hasattr(B, 'wear'):
+            c = B.wear(part, v, c)
         c = c * (1 - .38 * np.clip(v, 0, 1) + .14 * np.clip(-v, 0, 1))[:, None]
         o = np.clip(ao[m], 0, 1) * (1 - .35 * np.clip(v, 0, 1))
         c = c * (.62 + .38 * o)[:, None]
@@ -407,7 +415,7 @@ def assemble(Ls, tex, path):
     V, T, N, UV, M, W = map(np.concatenate, (V, T, N, UV, M, W))
     me = bpy.data.meshes.new('rider'); me.from_pydata(bl(V).tolist(), [], T.tolist())
     me.uv_layers.new(name='uv').data.foreach_set('uv', UV.ravel())
-    mats = [material('jacket', tex[0], B.c3('9c8160')), material('textile', tex[0]), material('trim', None, B.TRIM, .32, .25),
+    mats = [material('jacket', tex[0], B.JACKET), material('textile', tex[0]), material('trim', None, B.TRIM, .32, .25),
             material('leather', tex[1]), material('helmet', tex[1]), material('visor', None, B.c3('0d1014'), .06, 0)]
     for m in mats:
         me.materials.append(m)

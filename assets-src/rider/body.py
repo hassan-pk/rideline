@@ -2,8 +2,14 @@
 import numpy as np
 from sdf import Loft, smin, smax, sstep, ellipsoid, capsule, box, rect2, Noise
 
+FOLD = dict(jacket=dict(twist=.5, seed=5), trousers=dict(twist=.4, seed=8))
+FULL = dict(jacket=4950, trousers=3300, boots=1650, buckles=170, gloves=2250, helmet=3500, visor=380, neck=110)
+LOD = dict(jacket=860, trousers=560, boots=250, gloves=290, helmet=640, visor=80, neck=40)
+LOD_CUTS = ('shoulder', 'elbow', 'side', 'collar')
+
 N1, N2, N3 = Noise(1), Noise(2), Noise(3)
 c3 = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])
+JACKET = c3('9c8160')
 
 
 def split(p):

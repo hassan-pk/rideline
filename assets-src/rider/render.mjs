@@ -5,6 +5,17 @@ let chromium; try { ({ chromium } = req('playwright')); } catch { ({ chromium } 
 const root = path.resolve(import.meta.dirname, '../..');
 const out = process.argv[2], what = process.argv[3] ?? 'sheet', lod = process.argv.includes('--lod'), clay = process.argv.includes('--clay');
 export const SHOTS = {
+  cback: { pose: 'cruise', from: [0, 1.7, -3.2], at: [0, .88, .35], fov: 26 },
+  cquarter: { pose: 'cruise', from: [2.2, 1.6, -2.2], at: [0, .85, .5], fov: 28 },
+  cside: { pose: 'cruise', from: [4, 1.15, .5], at: [0, .85, .6], fov: 26 },
+  cfront: { pose: 'cruise', from: [-2.0, 1.4, 3.4], at: [0, .95, .5], fov: 26, light: [-.5, .7, .6] },
+  cfirst: { pose: 'cruise', from: [0, 1.56, .44, 'eye'], at: [0, .98, 1.0], fov: 75, hide: true },
+  clean: { pose: 'cruiselean', from: [.9, 1.4, -3.2], at: [.45, .68, .35], fov: 28, lean: 40 },
+  cleanfront: { pose: 'cruiselean', from: [2.6, 1.2, 3.4], at: [.5, .68, .5], fov: 27, lean: 40, light: [.5, .7, .6] },
+  chead: { pose: 'cruise', from: [1.0, 1.65, 1.5], at: [0, 1.36, .4], fov: 24, light: [.5, .7, .6] },
+  cback2: { pose: 'cruise', from: [.75, 1.6, -1.1], at: [0, 1.2, .35], fov: 34 },
+  cleg: { pose: 'cruise', from: [1.9, .8, .3], at: [.18, .5, .6], fov: 26 },
+  cfists: { pose: 'cruise', from: [.12, 1.45, .55], at: [.36, 1.06, .85], fov: 28 },
   back: { pose: 'ride', from: [0, 1.75, -3.6], at: [0, .98, .35], fov: 25 },
   quarter: { pose: 'ride', from: [2.3, 1.7, -2.4], at: [0, .98, .4], fov: 26 },
   side: { pose: 'ride', from: [4, 1.2, .4], at: [0, .97, .45], fov: 27 },
@@ -40,7 +51,7 @@ pg.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404'))
 await pg.goto(`http://localhost:${srv.address().port}/assets-src/rider/view.html`); await pg.waitForFunction('window.ready');
 await pg.evaluate((u) => window.load(u), `/public/models/rider${lod ? '_lod' : ''}.glb`);
 fs.mkdirSync(out, { recursive: true });
-const FINAL = { back: 'back', quarter: 'three-quarter', lean: 'leaning', first: 'first-person', front: 'front' };
+const FINAL = { cback: 'back', cquarter: 'three-quarter', clean: 'leaning', cfirst: 'first-person', cfront: 'front' };
 const names = what === 'sheet' ? Object.keys(SHOTS) : what === 'final' ? Object.keys(FINAL) : what.split(',');
 for (const n of names) {
   const fin = what === 'final';

@@ -65,7 +65,7 @@ All: made mono, 44.1 kHz, rumble filtered out, brought to one loudness, mp3.
 
 | File | What | Author / source | Licence | Changed |
 |---|---|---|---|---|
-| `public/models/rider.glb` | Rider in touring gear, skinned | Own work, built by `assets-src/rider/build.py` (Blender as a Python module) | Project's own | Shapes, folds and textures are all made by the script; no outside sources |
+| `public/models/rider.glb` | Rider in leather jacket, jeans and round helmet, skinned | Own work, built by `assets-src/rider/build.py` (Blender as a Python module) | Project's own | Shapes, folds and textures are all made by the script; no outside sources |
 | `public/models/rider_lod.glb` | The same rider, simple level | as above | Project's own | as above |
 All sources below are CC0 (public domain). None is used as it came: see "Changed".
 

@@ -67,10 +67,16 @@ export class Poser {
 export const GRIP = { l: v(.36, 1.12, .92), r: v(-.36, 1.12, .92) };
 export const PEG = { l: v(.17, .36, .42), r: v(-.17, .36, .42) };
 
+/** The power cruiser. */
+export const CGRIP = { l: v(.40, 1.05, .88), r: v(-.40, 1.05, .88) };
+export const CPEG = { l: v(.25, .34, .80), r: v(-.25, .34, .80) };
+
 /** Poses in the space of the bike. The lean of the whole bike is the caller's. */
 export const POSES = {
   tpose: (p) => p.reset(),
   ride: (p) => { p.reset(); p.body(v(0, .93, .32), [4, 10, 15], 0, 0, { p: 4 }); const e = p.hand('l', GRIP.l), k = p.foot('l', PEG.l, 6); p.hand('r', GRIP.r); p.foot('r', PEG.r, 6); return { elbow: e, knee: k }; },
+  cruise: (p) => { p.reset(); p.body(v(0, .84, .28), [2, 8, 13], 0, 0, { p: 2 }); const o = v(.75, -.6, -.3), kn = v(.18, .6, 1), e = p.hand('l', CGRIP.l, 14, 8, o), k = p.foot('l', CPEG.l, -8, 8, kn); p.hand('r', CGRIP.r, 14, 8, o); p.foot('r', CPEG.r, -8, 8, kn); return { elbow: e, knee: k }; },
+  cruiselean: (p) => { p.reset(); p.body(v(.025, .84, .27), [3, 11, 17], 12, -6, { p: 4, y: 24, r: 24 }); const o = v(.75, -.6, -.3); p.hand('l', CGRIP.l.clone().add(v(0, 0, -.03)), 14, 8, o); p.hand('r', CGRIP.r.clone().add(v(0, 0, .03)), 14, 8, o); p.foot('l', CPEG.l, -8, 14, v(.45, .6, 1)); p.foot('r', CPEG.r, -8, 5, v(.1, .6, 1)); },
   /** Leaning to the left (roll of the bike is negative about Z), upper body turned into the bend, head level. */
   lean: (p) => { p.reset(); p.body(v(.03, .93, .30), [6, 14, 20], 14, -7, { p: 6, y: 26, r: 24 }); p.hand('l', GRIP.l.clone().add(v(0, 0, -.03))); p.hand('r', GRIP.r.clone().add(v(0, 0, .03))); p.foot('l', PEG.l, 6, 14, v(.5, .3, 1)); p.foot('r', PEG.r, 6, 4); },
   stand: (p) => { p.reset(); p.body(v(0, 1.20, .20), [22, 30, 36], 0, 0, { p: 8 }); p.hand('l', GRIP.l, 25); p.hand('r', GRIP.r, 25); p.foot('l', PEG.l, 4); p.foot('r', PEG.r, 4); },

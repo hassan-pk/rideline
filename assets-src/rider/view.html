@@ -3,6 +3,7 @@
 <script type="module">
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { Poser, POSES, GRIP, PEG } from './pose.mjs';
 const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -26,6 +27,9 @@ const blob = (x, y, z, a, b, c, m) => { const o = new T.Mesh(new T.SphereGeometr
 for (const s of [1, -1]) { rod(V(s * .29, 1.12, .92), V(s * .43, 1.12, .92), .017); rod(V(s * .29, 1.12, .92), V(s * .1, 1.09, 1.0), .013); rod(V(s * .10, .345, .41), V(s * .22, .345, .41), .012); }
 rod(V(-.1, 1.09, 1.0), V(.1, 1.09, 1.0), .013); blob(0, .80, .10, .13, .075, .42, dk); blob(0, .90, .78, .15, .15, .27, bm); blob(0, .52, .45, .11, .22, .30, dk);
 for (const [z, y] of [[0, .32], [1.53, .335]]) { const o = new T.Mesh(new T.TorusGeometry(.265, .062, 14, 48), dk); o.rotation.y = Math.PI / 2; o.position.set(0, y, z); o.castShadow = true; bike.add(o); }
+// the real bike, when it is there; the stand-in is for the poses of later bikes
+let real; const decoder = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+for (const u of ['/public/models/bike.glb', '/assets-src/rider/.cache/bike.glb']) { if (real) break; if (!(await fetch(u, { method: 'HEAD' })).ok) continue; real = (await decoder.loadAsync(u)).scene; real.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); scene.add(real); }
 const cam = new T.PerspectiveCamera(35, 1, .02, 200);
 const rig = new T.Group(); scene.add(rig);
 let poser, model;
@@ -33,6 +37,7 @@ window.load = async (url) => { if (model) model.removeFromParent(); const g = aw
 window.shot = ({ pose, from, at, fov = 35, w = 640, h = 640, lean = 0, bikeOn = true, clay = false, hide = false, light }) => {
   rig.rotation.z = 0; rig.updateMatrixWorld(true); const info = POSES[pose](poser);
   rig.rotation.z = bike.rotation.z = -lean * Math.PI / 180; bike.visible = bikeOn && pose !== 'tpose' && pose !== 'walk';
+  if (real) { real.rotation.z = rig.rotation.z; real.visible = bikeOn && pose.startsWith('cruise'); if (real.visible) bike.visible = false; }
   if (light) { key.position.set(...light).normalize().multiplyScalar(6); } else key.position.copy(sun).multiplyScalar(6);
   model.traverse((o) => { if (o.isMesh) { o.userData.m ??= o.material; o.material = clay ? new T.MeshStandardMaterial({ color: 0xa09a90, roughness: .7, normalMap: o.userData.m.normalMap }) : o.userData.m; } });
   for (const o of parts('helmet', 'visor')) o.visible = !hide;
