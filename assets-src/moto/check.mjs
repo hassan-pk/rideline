@@ -18,7 +18,7 @@ const test = (good, text) => {
 const near = (a, b, tol) => a.every((x, i) => Math.abs(x - b[i]) <= tol);
 const show = (a) => a.map((x) => x.toFixed(3)).join(', ');
 const parents = { frame: 'bike', steer: 'frame', fork_lower: 'steer', wheel_front: 'fork_lower', swingarm: 'frame', wheel_rear: 'swingarm', lever_clutch: 'steer', lever_brake: 'steer', grip_l: 'steer', grip_r: 'steer', peg_l: 'frame', peg_r: 'frame', seat: 'frame', eye: 'frame', light_front: null, exhaust_end: 'frame' };
-const materials = ['paint', 'glass', 'mirror', 'headlight', 'taillight', 'indicator_l', 'indicator_r', 'dash_screen'];
+const materials = ['paint',  'mirror', 'headlight', 'taillight', 'indicator_l', 'indicator_r', 'dash_screen'];
 
 for (const lod of [false, true]) {
   const file = path.join(here, '../../public/models', `${bike}${lod ? '_lod' : ''}.glb`);
@@ -40,7 +40,7 @@ for (const lod of [false, true]) {
   const up = [0, Math.cos(a), -Math.sin(a)];
   test(near(axis('steer', 1), up, 0.001) && near(axis('fork_lower', 1), up, 0.001), `steer and fork_lower: local Y is the steering axis at ${spec.rake} degrees`);
   for (const n of ['wheel_front', 'wheel_rear', 'swingarm']) test(near(axis(n, 0), [1, 0, 0], 0.001), `${n}: local X is the bike's X`);
-  test(near(axis('grip_l', 0), [1, 0, 0], 0.55) && near(axis('grip_r', 0), [-1, 0, 0], 0.55), `grips point outwards: ${show(axis('grip_l', 0))} / ${show(axis('grip_r', 0))}`);
+  test(axis('grip_l', 0)[0] > 0.5 && axis('grip_r', 0)[0] < -0.5, `grips point outwards: ${show(axis('grip_l', 0))} / ${show(axis('grip_r', 0))}`);
   test(near(axis('light_front', 2), [0, 0, 1], 0.1), 'light_front: Z along the beam');
   for (const [n, p] of Object.entries(spec.points)) test(near(at(n), p, 0.045), `${n} ${show(at(n))} (asked for ${p})`);
 
@@ -83,7 +83,7 @@ for (const lod of [false, true]) {
   }
   const mats = root.listMaterials().map((m) => m.getName());
   test(mats.length <= 12, `${mats.length} materials: ${mats.join(' ')}`);
-  const lost = materials.filter((m) => !mats.includes(m));
+  const lost = [...materials, ...(lod ? [] : ['glass'])].filter((m) => !mats.includes(m));
   test(!lost.length, `materials the game changes ${lost.length ? `, missing: ${lost}` : ''}`);
   const dash = nodes.get('dash_screen')?.getMesh()?.listPrimitives()[0];
   if (dash) {

@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFilter
 S = 1024
 # name: first row, last row (from the top of the picture), metalness, roughness, bump strength
 BANDS = {
-    'polish': (0, 64, 1.0, 0.20, 0.0),
+    'polish': (0, 64, 1.0, 0.13, 0.0),
     'brushed': (64, 224, 1.0, 0.36, 0.5),
     'cast': (224, 480, 0.85, 0.52, 1.0),
     'coat': (480, 736, 0.0, 0.62, 0.8),

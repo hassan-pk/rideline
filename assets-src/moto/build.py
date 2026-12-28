@@ -75,7 +75,7 @@ def material(name, base=None, color=(1, 1, 1), metal=0.0, rough=0.5, orm=None, n
 def materials(lod):
     s = '_lod' if lod else ''
     return {
-        'paint': material('paint', base=f'paint_base{s}.jpg', color=PAINT, rough=0.27),
+        'paint': material('paint', base=f'paint_base{s}.jpg', color=PAINT, rough=getattr(pictures, 'PAINT_ROUGH', 0.27), metal=getattr(pictures, 'PAINT_METAL', 0.0)),
         'parts': material('parts', base=None if lod else 'parts_base.jpg', orm=f'parts_orm{s}.jpg', normal=None if lod else 'parts_normal.jpg', normal_scale=0.6),
         'seat': material('seat', base=f'seat_base{s}.jpg', rough=0.72, normal=None if lod else 'seat_normal.jpg'),
         'glass': material('glass', color=(0.045, 0.055, 0.06), rough=0.05, alpha=0.30, double=True),
@@ -113,7 +113,9 @@ def box_uv(p, normals, surf, seed):
 
 def paint_uv(p):
     z0, z1, y0, y1 = PAINT_BOX
-    return [[((p.v[i][2] - z0) / (z1 - z0), (p.v[i][1] - y0) / (y1 - y0)) for i in f] for f in p.f]
+    # Outside the picture its plain edge goes on.
+    c = lambda q: min(0.998, max(0.002, q))
+    return [[(c((p.v[i][2] - z0) / (z1 - z0)), c((p.v[i][1] - y0) / (y1 - y0))) for i in f] for f in p.f]
 
 
 def bake_ao(groups, rays=28, reach=0.22):
@@ -191,6 +193,20 @@ def mesh_object(name, items, axes, origin, mat, parent):
     return ob
 
 
+LOD_BUDGET = 5800
+
+
+def shrink(ratio):
+    """Collapses edges of the distant model until it fits the budget; the wheels' outlines keep more."""
+    obs = [o for o in bpy.data.objects if o.type == 'MESH' and len(o.data.polygons) > 60]
+    for o in obs:
+        d = o.modifiers.new('d', 'DECIMATE')
+        d.ratio = min(1, ratio * (1.25 if 'wheel' in o.name else 0.9))
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        o.modifiers.clear()
+        o.data = me
+
+
 def make(lod):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     m = build(lod)
@@ -231,18 +247,20 @@ def make(lod):
             e.matrix_local = world[parent].inverted() @ world[name]
         made[name] = e
     where = {n: (ax, o) for n, _, o, ax in nodes}
-    total = 0
+    total, used = 0, set()
     for node, g in groups.items():
         for mt in dict.fromkeys(i['mat'] for i in g):
             items = [i for i in g if i['mat'] == mt]
-            name = mt if node == 'frame' and mt not in ('parts', 'seat') else f'{node}_{mt}'
-            if mt in ('mirror', 'dash_screen'):
-                name = mt
+            # The first mesh of a changeable material carries its plain name.
+            name = f'{node}_{mt}' if mt in ('parts', 'seat') or mt in used else mt
+            used.add(mt)
             ob = mesh_object(name, items, *where[node], mats[mt], made[node])
             t = sum(i['part'].tris() for i in items)
             total += t
             print(f'  {name:22s}{t:7d}')
-    print('LOD' if lod else 'full', 'triangles', total)
+    if lod and total > LOD_BUDGET:
+        shrink(LOD_BUDGET / total)
+    print('LOD' if lod else 'full', 'triangles', sum(len(o.data.loop_triangles) for o in bpy.data.objects if o.type == 'MESH' and not o.data.calc_loop_triangles()))
     path = os.path.join(OUT, 'lod.glb' if lod else 'full.glb')
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_yup=True, export_apply=False, export_animations=False,
                               export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_image_format='AUTO', export_extras=True)

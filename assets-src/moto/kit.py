@@ -269,7 +269,9 @@ def lathe(centre, axis, profile, seg=24, hint=(0, 1, 0), start=0.0, arc=None, sh
             if len(q) > 2:
                 faces.append(tuple(q))
     p = Part(verts, faces, None, sharp)
-    if full and volume(p) < 0:
+    # Seen from its own middle, so that open bowls and shells come out right too.
+    mid = c + a * (profile[0][0] + profile[-1][0]) / 2
+    if full and volume(p.moved(-mid)) < 0:
         p = p.inside_out()
     return p
 
@@ -386,12 +388,13 @@ def holed(outline, holes, origin, ax, ay, thick, hole_walls=True, sharp=30):
         faces.append(f)
         faces.append(tuple(i + n for i in reversed(f)))
     # Edges used by only one triangle are the outline and the rims of the holes.
+    rims = sum(len(l) for l in loops[:2])  # the outline and the first, large hole always get a wall
     seen = {}
     for f in faces[::2]:
         for i in range(len(f)):
             seen[(f[i], f[(i + 1) % len(f)])] = 1
     for (a, b) in seen:
-        if (b, a) not in seen and (hole_walls or (a < len(loops[0]) + len(loops[1]) and b < len(loops[0]) + len(loops[1]))):
+        if (b, a) not in seen and (hole_walls or max(a, b) < rims):
             faces.append((b, a, a + n, b + n))
     return Part(verts, faces, None, sharp)
 

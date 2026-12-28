@@ -4,7 +4,7 @@ Our own design: a 650 to 800 cc parallel-twin adventure tourer. Side view, X = r
 """
 import math
 import numpy as np
-from kit import *  # noqa: F403  the kit is this script's vocabulary
+from common import *  # noqa: F403  the kit is this script's vocabulary
 from pictures import SEAT_BOX
 
 PAINT = (0.43, 0.024, 0.014)
@@ -26,154 +26,7 @@ def W(x, t, f):
     return V(x, 0, 0) + FOOT + UP * t + FWD * f
 
 
-def srgb(h):
-    c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
-    return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
-
-
-BLACK = srgb('2b2d30')
-DARK = srgb('55575a')
-ENGINE = srgb('838486')
-COVER = srgb('aca69c')
-ALU = srgb('c9cacb')
-STEEL = srgb('b9bbbd')
-CHROME = srgb('e6e8ea')
-GOLD = srgb('b98f4e')
-FRAME = srgb('45484b')
-RUBBER = srgb('2a2a2b')
-RED = srgb('b3231b')
-
-
-class Model:
-    def __init__(self, lod=False):
-        self.lod = lod
-        self.items = []
-
-    def sg(self, n, low=None):
-        """Segments: fewer in the distant model."""
-        return (low or max(4, int(round(n * 0.36)))) if self.lod else max(min(n, 6), int(round(n * 0.68)))
-
-    def add(self, node, part, surf='coat', tint=BLACK, both=False, far=True, mat='parts', uv=None):
-        """far=False: too small to see from a distance, left out of the LOD."""
-        if self.lod and not far:
-            return
-        for p in ([part, part.flipped()] if both else [part]):
-            self.items.append(dict(node=node, mat=mat, part=p, surf=surf, tint=tint, uv=uv))
-
-
 # ---------------------------------------------------------------- wheels
-
-def wheel(m, node, c, R, half, rim_r, rim_half, front):
-    drop = 0.047 if front else 0.055
-    phi = math.radians(74)
-
-    def tread(s, lift=0.0):
-        """Point (x, r) on the tyre's crown; s = -1..1 from shoulder to shoulder."""
-        a = s * phi
-        x, r = half * math.sin(a) / math.sin(phi), R - drop * (1 - math.cos(a)) / (1 - math.cos(phi))
-        n = unit(V(math.sin(a), math.cos(a) + 0.15, 0))
-        return x + n[0] * lift, r + n[1] * lift
-    G = 0.0065  # depth of the grooves
-    prof = [(-rim_half + 0.004, rim_r + 0.002), (-rim_half - 0.002, rim_r + 0.012), (-half * 0.93, rim_r + (R - drop - rim_r) * 0.40), (-half * 1.0, rim_r + (R - drop - rim_r) * 0.72)]
-    crown = [tread(s, -G) for s in np.linspace(-1, 1, 5 if m.lod else 7)]
-    full = prof + crown + [(-x, r) for x, r in reversed(prof)]
-    m.add(node, lathe(c, (1, 0, 0), full, m.sg(72, 20), sharp=60), 'rubber', RUBBER)
-    # Block tread: real blocks, because the edge of the tyre against the light gives them away.
-    if not m.lod:
-        n = 40 if front else 36
-        rows = [  # s0, s1, start, length, skew (all angles as parts of one pitch)
-            (0.03, 0.30, 0.00, 0.74, 0.20), (-0.30, -0.03, 0.50, 0.74, -0.20),
-            (0.36, 0.66, 0.42, 0.72, 0.26), (-0.66, -0.36, 0.92, 0.72, -0.26),
-            (0.72, 1.03, 0.80, 0.62, 0.16), (-1.03, -0.72, 0.30, 0.62, -0.16)]
-        vs, fs = [], []
-        for k in range(n):
-            for s0, s1, st, ln, sk in rows:
-                o = len(vs)
-                cols = [s0, s1]
-                for lift, grow in ((-G - 0.0005, 0.0), (0.0, 0.055)):
-                    for e in (0, 1):
-                        for i, s in enumerate(cols):
-                            t = st + e * ln + sk * i + (grow if e == 0 else -grow)
-                            ds = grow * 0.12 * (1 if i == 0 else -1)
-                            x, r = tread(s + ds, lift)
-                            a = (k + t) * 2 * math.pi / n
-                            vs.append(c + V(x, r * math.cos(a), r * math.sin(a)))
-                # 0, 1 low near, 2, 3 low far, 4..7 the same on top
-                q = [(4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
-                fs += [tuple(o + i for i in f) for f in q]
-        t = Part(vs, fs, None, 40)
-        nrm = np.cross(t.v[fs[0][1]] - t.v[fs[0][0]], t.v[fs[0][2]] - t.v[fs[0][0]])
-        if nrm @ (t.v[fs[0][0]] - c) < 0:
-            t = t.inside_out()
-        m.add(node, t, 'rubber', srgb('303031'))
-    # Rim: a hollow section with a lip on both sides.
-    h, r = rim_half, rim_r
-    prof = [(-h, r + 0.008), (-h - 0.003, r + 0.005), (-h - 0.002, r - 0.003), (-h + 0.008, r - 0.007), (-h * 0.45, r - 0.016), (-h * 0.25, r - 0.021),
-            (h * 0.25, r - 0.021), (h * 0.45, r - 0.016), (h - 0.008, r - 0.007), (h + 0.002, r - 0.003), (h + 0.003, r + 0.005), (h, r + 0.008)]
-    m.add(node, lathe(c, (1, 0, 0), prof, m.sg(72, 20), sharp=50), 'gloss', srgb('26282b'))
-    # Hub with a flange on each side.
-    fl = 0.040 if front else 0.052
-    hub = [(-fl - 0.012, 0), (-fl - 0.012, 0.030), (-fl - 0.006, 0.034), (-fl - 0.005, 0.047), (-fl, 0.049), (-fl + 0.005, 0.047), (-fl + 0.012, 0.030), (0, 0.025),
-           (fl - 0.012, 0.030), (fl - 0.005, 0.047), (fl, 0.049), (fl + 0.005, 0.047), (fl + 0.006, 0.034), (fl + 0.012, 0.030), (fl + 0.012, 0)]
-    m.add(node, lathe(c, (1, 0, 0), hub, m.sg(28, 8)), 'cast', srgb('66686b'))
-    # Crossed spokes: each pair leans the opposite way.
-    count = 12 if m.lod else 36
-    for i in range(count):
-        side = 1 if i % 2 else -1
-        lean = 1 if (i // 2) % 2 else -1
-        a1 = (i + 0.5) * 2 * math.pi / count
-        a0 = a1 + lean * 0.62
-        p0 = c + V(side * fl, 0.043 * math.cos(a0), 0.043 * math.sin(a0))
-        p1 = c + V(side * h * 0.22, (r - 0.019) * math.cos(a1), (r - 0.019) * math.sin(a1))
-        sp = tube([p0, p1], 0.0030 if m.lod else 0.0021, 3 if m.lod else 5, caps=False)
-        m.add(node, sp, 'polish', STEEL)
-        if not m.lod:
-            d = unit(p1 - p0)
-            m.add(node, tube([p1 - d * 0.016, p1 + d * 0.002], 0.0034, 5, caps=False), 'brushed', ALU)
-    # Valve
-    m.add(node, rod(c + V(0.004, 0, r - 0.019), c + V(0.012, 0, r - 0.055), 0.003, 6), 'coat', BLACK, far=False)
-
-
-def disc(m, node, c, side, r, x, ring, bobbins):
-    """Drilled brake disc on a spoked carrier."""
-    o = c + V(side * x, 0, 0)
-    ax, ay = (0, 1, 0), (0, 0, 1)
-    n = m.sg(72, 16)
-    inner = r - ring
-    holes = [ring2d(inner, n)[::-1]]
-    if not m.lod:
-        k = 20
-        for i in range(k):
-            for q, rr in enumerate((0.30, 0.70)):
-                a = (i + q * 0.5) * 2 * math.pi / k
-                d = inner + ring * rr
-                holes.append(ring2d(0.0042, 5, d * math.cos(a), d * math.sin(a), a))
-    m.add(node, holed(ring2d(r, n, wave=0.0 if m.lod else 0.0014, waves=10), holes, o, ax, ay, 0.0048, hole_walls=False), 'brushed', STEEL)
-    # Carrier: star with arms to the floating buttons.
-    k = bobbins
-    pts = []
-    for i in range(k):
-        a = i * 2 * math.pi / k
-        w = math.pi / k
-        for da, rr in ((-0.42 * w, inner + 0.004), (0.42 * w, inner + 0.004), (0.62 * w, inner - 0.016), (1.38 * w, inner - 0.016)):
-            pts.append((rr * math.cos(a + da), rr * math.sin(a + da)))
-    win = []
-    if not m.lod:
-        for i in range(k):
-            a = i * 2 * math.pi / k
-            r0, r1 = 0.052, inner - 0.022
-            w = math.pi / k * 0.66
-            win.append(round_poly([(r0 * math.cos(a - w), r0 * math.sin(a - w)), (r1 * math.cos(a - w * 1.05), r1 * math.sin(a - w * 1.05)), (r1 * math.cos(a + w * 1.05), r1 * math.sin(a + w * 1.05)), (r0 * math.cos(a + w), r0 * math.sin(a + w))], 0.006, 1))
-    m.add(node, holed(pts, win, o + V(side * 0.0005, 0, 0), ax, ay, 0.0060), 'coat', srgb('35373a'))
-    if not m.lod:
-        for i in range(k):
-            a = i * 2 * math.pi / k
-            q = o + V(0, (inner + 0.001) * math.cos(a), (inner + 0.001) * math.sin(a))
-            m.add(node, rod(q - V(0.0048, 0, 0), q + V(0.0048, 0, 0), 0.0066, 6), 'polish', ALU)
-        for i in range(5):
-            a = i * 2 * math.pi / 5
-            m.add(node, bolt(o + V(side * 0.003, 0.040 * math.cos(a), 0.040 * math.sin(a)), (side, 0, 0), 0.0042, 0.004), 'polish', STEEL)
-
 
 def front_wheel(m):
     c = AXLE_F
@@ -545,16 +398,6 @@ def exhaust(m):
 
 # ---------------------------------------------------------------- frame, swingarm
 
-def bent(pts, r, m):
-    """A path of straight pieces with short bends at the corners, like a tube from a bending machine."""
-    out = [pts[0]]
-    for a, b, c in zip(pts, pts[1:], pts[2:]):
-        s, e = b + unit(a - b) * r, b + unit(c - b) * r
-        n = 2 if m.lod else 4
-        out += [s * (1 - t) ** 2 + b * 2 * t * (1 - t) + e * t * t for t in np.linspace(0, 1, n)]
-    return out + [pts[-1]]
-
-
 def chassis(m):
     N = 'frame'
     s = m.sg(12, 4)
@@ -660,30 +503,7 @@ def swingarm(m):
     m.add(N, rod(c + V(-0.027, 0, 0), c + V(-0.034, 0, 0), 0.015, 14, 0.002), 'gloss', srgb('8f7a4a'), far=False)
     m.add(N, plate(round_poly([(-0.024, -0.030), (0.060, -0.024), (0.085, 0.085), (0.020, 0.105)], 0.016, 2), AXLE_R + V(-0.1095, 0, 0), (0, 0, 1), (0, 1, 0), 0.007, 0.002), 'cast', srgb('8d8f91'), far=False)
     m.add(N, tube([c + V(-0.012, 0.018, 0.040), (-0.112, 0.460, 0.150), (-0.128, 0.428, 0.300), (-0.120, 0.445, 0.430)], 0.0036, 6, 16), 'coat', srgb('1d1e20'), far=False)
-    # Chain
-    x = 0.093
-    c0, r0, c1, r1 = V(0, 0.32, 0), 0.1045, V(0, 0.418, 0.655), 0.038
-    dv = c1 - c0
-    D = np.linalg.norm(dv)
-    base = math.atan2(dv[1], dv[2])
-    al_ = math.asin((r0 - r1) / D)
-    P = lambda c, r, a: c + V(x, r * math.sin(a), r * math.cos(a))
-    top, bot = base + math.pi / 2 - al_, base - math.pi / 2 + al_
-    path = [P(c0, r0, top), P(c1, r1, top)]
-    path += [P(c1, r1, top + (bot - top) * i / 12) for i in range(1, 13)]
-    sag = (P(c0, r0, bot) + path[-1]) / 2 - V(0, 0.010, 0)
-    path += [sag]
-    path += [P(c0, r0, bot + (top - 2 * math.pi - bot) * i / 30) for i in range(0, 31)]
-    path = np.array(path)
-    if m.lod:
-        m.add(N, tube(path, 0.0075, 4, caps=False), 'brushed', srgb('6b675f'))
-    else:
-        l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
-        n = int(l[-1] / 0.0159 / 2) * 2
-        at = lambda s: np.array([np.interp(s % l[-1], l, path[:, i]) for i in range(3)])
-        for i in range(n):
-            a, b = at(l[-1] * i / n), at(l[-1] * (i + 1) / n)
-            m.add(N, rbox((a + b) / 2, (0.0185 if i % 2 else 0.0125, 0.0125, 0.0200), 0, 1, (0, 1, 0.01), b - a), 'brushed', srgb('8a8375') if i % 2 else srgb('57534c'))
+    chain(m, N, 0.093, AXLE_R, 0.1045, V(0, 0.418, 0.655), 0.038)
     # Chain guard
     rows = []
     for z, y in ((0.470, 0.488), (0.300, 0.474), (0.130, 0.452), (-0.030, 0.436), (-0.100, 0.405)):
